@@ -1,12 +1,12 @@
-# Historial de cambios
+# Changelog
 
-## 1.0.0 · Primera edición pública de DeQ Industries
+## 1.0.0 · First public release by DeQ Industries
 
-- Mosaico de ventanas para X11 con tres distribuciones, miniaturas, iconos y etiquetas.
-- Animaciones de entrada y retorno con XPresent cuando está disponible. Una segunda pulsación del atajo vuelve a la ventana original.
-- Selección mediante un borde ajustable en color, grosor, separación y radio.
-- Integración con XFCE y XFWM4, con exclusión de Plank para evitar artefactos gráficos.
-- Configurador GTK 3 con vista previa temporal, copia del perfil anterior y restauración de los ajustes originales.
-- Scripts de compilación e instalación por usuario e instrucciones para Ubuntu y CachyOS.
+- Choose from three window layouts with live previews, icons and labels on X11.
+- Animate the transition into and out of the overview with XPresent when available. Press the shortcut again to return to the original window.
+- Customize the selection border’s color, thickness, spacing and corner radius.
+- Keep XFWM4 window frames visible and exclude Plank to prevent a black rectangle at the bottom of the screen.
+- Preview changes in the GTK 3 settings panel, back up the previous profile automatically and restore the original settings.
+- Build and install for a single user with scripts and instructions for Ubuntu and CachyOS.
 
-Esta edición parte de Skippy-XD 0.10.7.1. Consulta también el [historial original](CHANGELOG).
+This edition is based on Skippy-XD 0.10.7.1. See the [upstream changelog](CHANGELOG) for earlier releases.
