@@ -6,7 +6,7 @@
 - Use the new Startup tab to run Skippy-XD in the background at login, independently of the mouse assignment.
 - Save pending shortcut changes together with your preferences. Restoring the default visual profile preserves your shortcuts and startup choice.
 - The settings panel and application menu now follow your session language, with English and Spanish available.
-- Preferences now show the public release number.
+- The window manager draws the settings window’s title bar and controls. The title includes the public release number.
 
 ## 1.0.0 · First public release by DeQ Industries
 

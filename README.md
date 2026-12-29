@@ -1,6 +1,6 @@
 # Skippy-XD · DeQ Industries · v1.1.0
 
-See all your windows at a glance on Linux with X11. Assign **Super+W** in Settings, then press it to open the overview, select a window to switch to it, or press **Super+W** again to return to where you started.
+See all your windows at a glance on Linux with X11. Open the overview with **a keyboard shortcut of your choice or even a mouse button**. Select a window to switch to it, or use the same shortcut again to return to where you started.
 
 DeQuevedo’s edition adds a smooth return animation, a rounded selection border, window labels and a GTK settings panel. It keeps XFWM4 window frames visible and excludes the Plank dock from the overview.
 
@@ -63,29 +63,24 @@ The build creates `build/skippy-xd`. Always launch it through `./iniciar` to loa
 
 Open **Skippy-XD Settings → Shortcuts**. Choose **Capture** next to Keyboard or Mouse, press the shortcut, then click **Save**. Press Esc to cancel capture. Use **Remove** and **Save** to clear an assignment.
 
-- **Keyboard** uses XFCE’s `xfconf-query`. Try Super+W, a function key or a combination with Ctrl, Alt or Super.
+- **Keyboard** uses XFCE’s `xfconf-query`. Choose an available function key or a key combination with Ctrl, Alt or Super.
 - **Mouse** supports the middle button and side buttons, optionally with modifiers. This replaces the button’s usual action. Pause any other remapper that uses it first.
 - **Startup** lets you start Skippy-XD in the background at login without opening the overview. Enable this and click **Save** to keep your mouse shortcut available across sessions. The keyboard launcher also works without a resident process.
 
 ### Upgrading from 1.0.0
 
-Build in a fresh directory and run `./instalar-menu` there. Your personal profile stays in place. If Super+W points to an older installation, update its path in XFCE before deleting that directory. The application stores the startup command and mouse binding in `~/.config/autostart/skippy-deq.desktop` and respects `XDG_CONFIG_HOME`. Reconfigure these settings if you move the installation.
+Build in a fresh directory and run `./instalar-menu` there. Your personal profile stays in place. If your keyboard shortcut points to an older installation, update its path in XFCE before deleting that directory. The application stores the startup command and mouse binding in `~/.config/autostart/skippy-deq.desktop` and respects `XDG_CONFIG_HOME`. Reconfigure these settings if you move the installation.
 
 ### Manual keyboard setup in XFCE
 
-Open **Settings → Keyboard → Application Shortcuts**. Assign **Super+W** to the absolute path printed by `realpath iniciar` from the project directory.
+If you prefer to set up the shortcut in XFCE, run `realpath iniciar` from the project directory. In **Settings → Keyboard → Application Shortcuts**, add the resulting path as a command and press your preferred key combination.
 
-You can also use the terminal. The first command shows the current binding. Save its output before running the second command if you want to restore it later.
-
-```bash
-xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Super>w'
-xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Super>w' -n -t string -s "$(realpath iniciar)"
-```
+### Using the overview
 
 | Action | Result |
 | --- | --- |
-| Super+W | Open the overview |
-| Super+W again | Return to the original window, even if another thumbnail is highlighted |
+| Your keyboard shortcut or mouse button | Open the overview |
+| Same shortcut or button again | Return to the original window, even if another thumbnail is highlighted |
 | Left click, Enter or Space | Switch to the selected window |
 | Esc | Cancel without animation |
 | Middle click | Ask the application to close the window |
@@ -93,7 +88,7 @@ xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Super>w' -n -t st
 
 ## 4. Settings and backups
 
-Open **Ajustes de Skippy-XD** from the XFCE menu or run `./ajustes`. The settings panel follows your session language. Spanish sessions use Spanish, and other sessions use English.
+Open **Ajustes de Skippy-XD** from the XFCE menu or run `./ajustes`. XFWM4 draws the title bar and window controls using your desktop theme. The settings panel follows your session language. Spanish sessions use Spanish, and other sessions use English.
 
 | Button | What it does |
 | --- | --- |

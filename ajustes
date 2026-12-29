@@ -29,6 +29,8 @@ if __name__ == '__main__' and sys.argv[1:] == ['--restaurar']:
     print('Perfil original restaurado en', FILE)
     sys.exit()
 
+# Let the X11 window manager provide the title bar and window controls.
+os.environ['GTK_CSD'] = '0'
 from idiomas import tr
 import gi
 gi.require_version('Gtk','3.0')
@@ -99,10 +101,8 @@ def patch(data, changes):
 
 class Settings(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app,title=tr('Ajustes de Skippy-XD'))
+        super().__init__(application=app,title=tr('Ajustes de Skippy-XD') + ' · DeQ Industries v1.1.0')
         self.set_default_size(580,450)
-        header = Gtk.HeaderBar(title='Skippy-XD',subtitle='DeQ Industries · v1.1.0',show_close_button=True)
-        self.set_titlebar(header)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=14,margin=16)
         self.add(box)
         tabs = Gtk.Notebook()
