@@ -1,0 +1,259 @@
+#!/usr/bin/python3
+import configparser, os, re, sys, subprocess, tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+RC = Path('skippy-xd/skippy-xd.rc')
+BASE = (ROOT / 'rapido-config' / RC).read_bytes()
+FILE = Path(os.getenv('XDG_CONFIG_HOME') or Path.home()/'.config') / 'skippy-deq' / RC
+
+def atomic(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        try:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+            f.close()
+            os.replace(f.name, path)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+
+def save(data):
+    if FILE.exists() and FILE.read_bytes() != data:
+        atomic(FILE.with_suffix('.rc.bak'), FILE.read_bytes())
+    atomic(FILE, data)
+
+if __name__ == '__main__' and sys.argv[1:] == ['--restaurar']:
+    save(BASE)
+    print('Perfil original restaurado en', FILE)
+    sys.exit()
+
+import gi
+gi.require_version('Gtk','3.0')
+gi.require_version('Gdk','3.0')
+from gi.repository import Gtk, Gdk, GLib
+
+EXTRA = dict(ringWidth='3',ringGap='3',ringRadius='11',ringColor='#2997FF',
+             reverseEnabled='1',fadeEnabled='1',ringEnabled='1',returnMs='0')
+PAGES = {
+'Movimiento': [
+ ('appearance.animationDuration','Entrada (ms)',(0,2000)),
+ ('deq.reverseEnabled','Animar la vuelta',bool),
+ ('deq.returnMs','Vuelta (ms)',(0,2000)),
+ ('deq.fadeEnabled','Fundido al volver',bool),
+ ('appearance.animationRefresh','Frecuencia de referencia (Hz)',(1,200)),
+ 'Con la vuelta en 0, su duración se calcula a partir de la entrada. Una entrada de 0 desactiva ambas animaciones.'],
+'Mosaico': [
+ ('layout.exposeLayout','Distribución',dict(cosmos='Según la posición',rect='En filas',compactrect='Filas compactas')),
+ ('layout.distance','Separación (px)',(5,300)),
+ ('layout.upscaleWindows','Ampliar ventanas pequeñas',bool),
+ ('appearance.includeFrame','Conservar los marcos de XFCE',bool),
+ ('multimonitor.showOnlyCurrentMonitor','Solo el monitor actual',bool),
+ ('panel.reserveSpace','Reservar espacio para el panel',bool)],
+'Selección': [
+ ('deq.ringEnabled','Mostrar el borde',bool),
+ ('deq.ringColor','Color del borde',str),
+ ('deq.ringWidth','Grosor (px)',(1,12)),
+ ('deq.ringGap','Distancia a la ventana (px)',(0,24)),
+ ('deq.ringRadius','Radio de las esquinas (px)',(0,48)),
+ 'Usa las flechas en el mosaico para comprobar el borde sobre distintas ventanas.'],
+'Iconos y etiquetas': [
+ ('livepreview.icon','Mostrar iconos',bool),
+ ('livepreview.iconSize','Tamaño del icono (px)',(1,192)),
+ ('label.show','Mostrar etiquetas',bool),
+ ('label.option','Contenido',dict(windowClass='Aplicación',windowTitle='Título de ventana')),
+ ('label.offsetY','Desplazamiento vertical (px)',(-100,100)),
+ ('label.opacity','Opacidad de etiqueta (0–255)',(0,255))]
+}
+
+def parse(data):
+    c = configparser.ConfigParser(interpolation=None)
+    c.optionxform = str
+    c.read_string(data.decode())
+    return {s+'.'+k:v for s in c.sections() for k,v in c[s].items()}
+
+DEFAULT = parse(BASE) | {'deq.'+k:v for k,v in EXTRA.items()}
+
+def patch(data, changes):
+    lines = data.decode().splitlines(True)
+    section = ''
+    positions = {}
+    for i,line in enumerate(lines):
+        if line.strip().startswith('['):
+            section = line.strip()[1:-1]
+        if '=' in line:
+            key = section+'.'+line.split('=',1)[0].strip()
+            if key in changes:
+                lines[i] = line.split('=',1)[0]+'= '+changes[key]+'\n'
+                changes.pop(key)
+        positions[section] = i+1
+    for key,value in changes.items():
+        s,k = key.split('.')
+        if s not in positions:
+            lines.append('\n['+s+']\n')
+            positions[s] = len(lines)
+        lines[positions[s]-1] += '\n'+k+' = '+value+'\n'
+    return ''.join(lines).encode()
+
+class Settings(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app,title='Ajustes de Skippy-XD')
+        self.set_default_size(580,450)
+        header = Gtk.HeaderBar(title='Skippy-XD',subtitle='DeQ Industries · v1.0.0',show_close_button=True)
+        self.set_titlebar(header)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=14,margin=16)
+        self.add(box)
+        tabs = Gtk.Notebook()
+        box.pack_start(tabs,True,True,0)
+        self.items = {}
+        self.loading = True
+        self.busy = False
+        for title,rows in PAGES.items():
+            grid = Gtk.Grid(column_spacing=28,row_spacing=12,margin=18)
+            tabs.append_page(grid,Gtk.Label(label=title))
+            for i,row in enumerate(rows):
+                if isinstance(row,str):
+                    note = Gtk.Label(label=row,xalign=0,wrap=True,max_width_chars=54)
+                    note.get_style_context().add_class('dim-label')
+                    grid.attach(note,0,i,2,1)
+                    continue
+                key,label,t = row
+                if t is bool:
+                    w,signal = Gtk.Switch(),'notify::active'
+                elif t is str:
+                    w,signal = Gtk.ColorButton(),'color-set'
+                elif isinstance(t,dict):
+                    w,signal = Gtk.ComboBoxText(),'changed'
+                    for k,v in t.items(): w.append(k,v)
+                else:
+                    w,signal = Gtk.SpinButton.new_with_range(*t,1),'value-changed'
+                    w.set_numeric(True)
+                    w.set_width_chars(5)
+                w.set_halign(Gtk.Align.END)
+                w.set_valign(Gtk.Align.CENTER)
+                w.connect(signal,self.changed)
+                self.items[key] = w,t
+                name = Gtk.Label(label=label,xalign=0,hexpand=True)
+                name.set_mnemonic_widget(w)
+                grid.attach(name,0,i,1,1)
+                grid.attach(w,1,i,1,1)
+        bar = Gtk.Box(spacing=8)
+        box.pack_end(bar,False,False,0)
+        def button(text,fn):
+            b = Gtk.Button(label=text)
+            b.connect('clicked',fn)
+            bar.pack_start(b,False,False,0)
+            return b
+        button('Restaurar valores originales',self.reset)
+        self.status = Gtk.Label(hexpand=True)
+        self.status.get_style_context().add_class('dim-label')
+        bar.pack_start(self.status,True,True,0)
+        button('Probar',self.preview).set_tooltip_text('Abrir el mosaico sin guardar. Esc para salir.')
+        self.commit = button('Guardar',self.write)
+        self.commit.get_style_context().add_class('suggested-action')
+        self.connect('delete-event',self.close_check)
+        try:
+            self.load(FILE.read_bytes() if FILE.exists() else BASE)
+        except Exception as e:
+            self.load(BASE)
+            self.status.set_text('Perfil ilegible')
+            GLib.idle_add(self.message,'Se muestra el perfil original. El perfil personal no se ha modificado.\n'+str(e))
+
+    def load(self,data):
+        self.loading = True
+        self.data = data
+        values = DEFAULT | parse(data)
+        for key,(w,t) in self.items.items():
+            v = values[key]
+            if t is bool: w.set_active(v.lower() in ('true','1','yes'))
+            elif t is str:
+                color = Gdk.RGBA()
+                if not color.parse(v): raise ValueError(v)
+                w.set_rgba(color)
+            elif isinstance(t,dict):
+                if not w.set_active_id(v): raise ValueError(v)
+            else: w.set_value(int(v))
+        self.initial = self.values()
+        self.loading = False
+        self.changed()
+
+    def values(self):
+        result = {}
+        for key,(w,t) in self.items.items():
+            if t is bool:
+                v = str(int(w.get_active())) if key.startswith('deq.') else str(w.get_active()).lower()
+            elif t is str:
+                c = w.get_rgba()
+                v = '#' + ''.join('%02X'%round(x*255) for x in (c.red,c.green,c.blue))
+            elif isinstance(t,dict): v = w.get_active_id()
+            else: v = str(w.get_value_as_int())
+            result[key] = v
+        return result
+
+    def changed(self,*args):
+        if self.loading: return
+        v = self.values()
+        self.dirty = v != self.initial
+        self.status.set_text('Sin guardar' if self.dirty else 'Perfil original' if self.data == BASE else 'Guardado')
+        self.commit.set_sensitive(self.dirty)
+        for parent,keys in [('deq.ringEnabled','deq.ringColor deq.ringWidth deq.ringGap deq.ringRadius'),
+                            ('label.show','label.option label.offsetY label.opacity'),
+                            ('livepreview.icon','livepreview.iconSize'),
+                            ('deq.reverseEnabled','deq.returnMs deq.fadeEnabled')]:
+            for key in keys.split(): self.items[key][0].set_sensitive(v[parent] in ('1','true'))
+
+    def render(self):
+        return patch(self.data,{k:v for k,v in self.values().items() if v != self.initial[k]})
+
+    def message(self,text,action=None):
+        d = Gtk.MessageDialog(transient_for=self,modal=True,text=text,
+            message_type=Gtk.MessageType.QUESTION if action else Gtk.MessageType.ERROR)
+        if action: d.add_button('Cancelar',Gtk.ResponseType.CANCEL)
+        d.add_button(action or 'Cerrar',Gtk.ResponseType.OK)
+        ok = d.run() == Gtk.ResponseType.OK
+        d.destroy()
+        return ok if action else False
+
+    def close_check(self,*args):
+        return self.busy or (self.dirty and not self.message('¿Descartar los cambios sin guardar?','Descartar'))
+
+    def write(self,button,reset=False):
+        try:
+            data = BASE if reset else self.render()
+            save(data)
+            self.load(data)
+        except Exception as e: self.message(str(e))
+
+    def reset(self,button):
+        if self.message('¿Restaurar y guardar todos los ajustes originales? Se descartarán los cambios pendientes.','Restaurar valores originales'):
+            self.write(button,True)
+
+    def preview(self,button):
+        temp = tempfile.TemporaryDirectory()
+        try:
+            atomic(Path(temp.name)/RC,self.render())
+            process = subprocess.Popen([ROOT/'iniciar'],env=dict(os.environ,SKIPPY_PREVIEW_HOME=temp.name))
+        except OSError as e:
+            temp.cleanup()
+            self.message(str(e))
+            return
+        self.busy = True
+        self.set_sensitive(False)
+        def done():
+            if process.poll() is None: return True
+            temp.cleanup()
+            self.busy = False
+            self.set_sensitive(True)
+            if process.returncode: self.message('No se pudo completar la prueba. Comprueba la instalación de Skippy-XD.')
+            return False
+        GLib.timeout_add(100,done)
+
+if __name__ == '__main__':
+    app = Gtk.Application(application_id='org.deq.SkippySettings')
+    def activate(a):
+        win = a.get_active_window() or Settings(a)
+        win.show_all()
+        win.present()
+    app.connect('activate',activate)
+    sys.exit(app.run(sys.argv))

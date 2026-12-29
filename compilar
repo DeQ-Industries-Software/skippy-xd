@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+for util in meson ninja pkg-config flock; do
+    command -v "$util" >/dev/null || { echo "Falta $util. Consulta README.md." >&2; exit 1; }
+done
+pkg-config --print-errors --exists x11 xcomposite xdamage xext xfixes xft xrender xpresent xinerama
+if [[ -f build/meson-private/coredata.dat ]]; then
+    meson setup --reconfigure build --buildtype=release -Dskippy_xinerama=enabled
+else
+    meson setup build --buildtype=release -Dskippy_xinerama=enabled
+fi
+meson compile -C build
+test -x build/skippy-xd
+bash -n iniciar
+echo "Compilación terminada. Ejecuta ./iniciar en tu sesión X11."

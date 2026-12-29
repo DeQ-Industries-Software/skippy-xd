@@ -1,0 +1,19 @@
+#!/bin/bash
+set -eu
+cd -- "$(dirname -- "$0")"
+umask 077
+runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/skippy-deq-${DISPLAY//\//_}"
+mkdir -p -- "$runtime"
+fifo="$runtime/toggle"
+[[ -p "$fifo" ]] || mkfifo "$fifo" 2>/dev/null || [[ -p "$fifo" ]]
+exec 9<>"$fifo"
+exec 8>"$runtime/lock"
+if ! flock -n 8; then
+    printf t >&9
+    exit 0
+fi
+export XDG_CONFIG_HOME="${SKIPPY_PREVIEW_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/skippy-deq}"
+[[ -r "$XDG_CONFIG_HOME/skippy-xd/skippy-xd.rc" ]] || export XDG_CONFIG_HOME="$PWD/rapido-config"
+export SKIPPY_TOGGLE_FD9=1 SKIPPY_EXIT_FADE=1 SKIPPY_REVERSE=1 SKIPPY_SKIP_DOCK_CLASS=Plank
+export SKIPPY_RING=1 SKIPPY_COMPOSITE=1 SKIPPY_PRESENT=1
+exec ./build/skippy-xd

@@ -1,0 +1,7 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+opts=(-O3 -ffunction-sections -fdata-sections -I../src $(pkg-config --cflags xft))
+cc "${opts[@]}" -Dlayout_cosmos=baseline -Dlayout_xd=baseline_xd -Dlayout_run=baseline_run -DintersectArea=baseline_area -DmiddleOfThree=baseline_middle -c base.c -o base.o
+cc "${opts[@]}" compare.c base.o ../src/layout.c ../src/dlist.c -Wl,--gc-sections -lm -o compare
+timeout 90 ./compare
