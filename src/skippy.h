@@ -204,6 +204,7 @@ typedef struct {
 	bool pseudoTrans;
 
 	bool showOnlyCurrentMonitor;
+	char targetOutput[128];
 	bool filterxscreen;
 	enum align horizontalPanelAlignment;
 	enum align verticalPanelAlignment;
@@ -224,7 +225,7 @@ typedef struct {
 	bool upscaleWindows;
 
 	int animationDuration;;
-	int animationRefresh;
+	double animationRefresh;
 	int ringWidth, ringGap, ringRadius, returnMs, reverseEnabled, fadeEnabled, ringEnabled;
 	char ringColor[16];
 	pictspec_t bg_spec;

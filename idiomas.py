@@ -1,7 +1,23 @@
 import os
 locale = next((os.environ[k] for k in ('LANGUAGE','LC_ALL','LC_MESSAGES','LANG') if os.getenv(k)), 'en')
 spanish = locale.split(':')[0].lower().split('_')[0].split('.')[0].split('-')[0] == 'es'
-EN = dict(line.split('|',1) for line in """Movimiento|Motion
+EN = dict(line.split('|',1) for line in """Detectar Hz…|Detect Hz…
+Detectar frecuencia|Detect refresh rate
+Usar frecuencia|Use refresh rate
+Usar pantalla|Use display
+Solo se copiarán los Hz. La pantalla del mosaico se elige en la pestaña Mosaico.|Only the refresh rate will be copied. Choose the overview display in the Layout tab.
+Elige dónde abrir el mosaico. La frecuencia de la animación no cambiará.|Choose where to open the overview. The animation refresh rate will stay the same.
+Pantalla|Display
+Seguir al puntero|Follow pointer
+Pantalla del mosaico|Overview display
+Principal|Primary
+Aplicar selección|Apply selection
+Se aplicará una frecuencia de referencia de {} Hz.|The reference refresh rate will be set to {} Hz.
+El máximo de Skippy-XD es de {} Hz.|Skippy-XD supports up to {} Hz.
+Elige dónde abrir el mosaico. Seguir al puntero conserva la frecuencia actual. Pulsa Probar antes de guardar si quieres comprobarlo.|Choose where to open the overview. Follow pointer keeps the current refresh rate. Use Preview to test before saving.
+No se encontró xrandr. Instala x11-xserver-utils en Ubuntu o xorg-xrandr en CachyOS.|Could not find xrandr. Install x11-xserver-utils on Ubuntu or xorg-xrandr on CachyOS.
+No se pudo leer la frecuencia activa de las pantallas con xrandr.|Could not read the active display refresh rate with xrandr.
+Movimiento|Motion
 Entrada (ms)|Opening (ms)
 Animar la vuelta|Animate return
 Vuelta (ms)|Return (ms)

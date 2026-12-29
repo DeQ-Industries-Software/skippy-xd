@@ -72,6 +72,7 @@ executable(
     xft_dep,
     xrender_dep,
     dependency('xpresent'),
+    dependency('xrandr'),
   ],
   c_args: [ '-DSKIPPYXD_VERSION="' + meson.project_version() + '"' ],
   install: true,

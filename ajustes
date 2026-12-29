@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+import threading
 import configparser, os, re, sys, subprocess, tempfile
 from pathlib import Path
 
@@ -31,7 +32,7 @@ if __name__ == '__main__' and sys.argv[1:] == ['--restaurar']:
 
 # Let the X11 window manager provide the title bar and window controls.
 os.environ['GTK_CSD'] = '0'
-from idiomas import tr
+from idiomas import tr, spanish
 import gi
 gi.require_version('Gtk','3.0')
 gi.require_version('Gdk','3.0')
@@ -99,6 +100,26 @@ def patch(data, changes):
         lines[positions[s]-1] += '\n'+k+' = '+value+'\n'
     return ''.join(lines).encode()
 
+def active_displays(output):
+    """Read only active modes (*), ignoring preferred but inactive modes (+)."""
+    displays = []
+    port = None
+    for line in output.splitlines():
+        if not line or not line[0].isspace():
+            port = re.match(r'^(\S+) connected(?: (primary))?(?= |$)',line)
+            continue
+        if port is None:
+            continue
+        fields = line.split()
+        for token in fields[1:]:
+            match = re.fullmatch(r'(\d+(?:\.\d+)?)\*\+?',token)
+            if match and 0 < float(match[1]) < 10000:
+                displays.append((port[1], fields[0], float(match[1]), bool(port[2])))
+                port = None
+                break
+    return displays
+
+
 class Settings(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app,title=tr('Ajustes de Skippy-XD') + ' · DeQ Industries v1.1.0')
@@ -128,9 +149,13 @@ class Settings(Gtk.ApplicationWindow):
                     w,signal = Gtk.ComboBoxText(),'changed'
                     for k,v in t.items(): w.append(k,v)
                 else:
-                    w,signal = Gtk.SpinButton.new_with_range(*t,1),'value-changed'
+                    fractional = key == 'appearance.animationRefresh'
+                    w,signal = Gtk.SpinButton.new_with_range(*t,0.01 if fractional else 1),'value-changed'
+                    if fractional:
+                        w.set_digits(2)
+                        w.set_increments(0.01,1)
                     w.set_numeric(True)
-                    w.set_width_chars(5)
+                    w.set_width_chars(7 if fractional else 5)
                 w.set_halign(Gtk.Align.END)
                 w.set_valign(Gtk.Align.CENTER)
                 w.connect(signal,self.changed)
@@ -138,7 +163,20 @@ class Settings(Gtk.ApplicationWindow):
                 name = Gtk.Label(label=label,xalign=0,hexpand=True)
                 name.set_mnemonic_widget(w)
                 grid.attach(name,0,i,1,1)
-                grid.attach(w,1,i,1,1)
+                if key == 'appearance.animationRefresh':
+                    rowbox = Gtk.Box(spacing=8,halign=Gtk.Align.END)
+                    self.detect = Gtk.Button(label=tr('Detectar Hz…'))
+                    self.detect.connect('clicked',self.detect_display)
+                    rowbox.add(self.detect)
+                    rowbox.add(w)
+                    grid.attach(rowbox,1,i,1,1)
+                else:
+                    grid.attach(w,1,i,1,1)
+                if key == 'panel.reserveSpace':
+                    self.destination = Gtk.Button(halign=Gtk.Align.END)
+                    self.destination.connect('clicked',self.detect_display)
+                    grid.attach(Gtk.Label(label=tr('Pantalla del mosaico'),xalign=0),0,i+1,1,1)
+                    grid.attach(self.destination,1,i+1,1,1)
         from atajos import Shortcuts
         self.shortcuts = Shortcuts(self, ROOT, atomic)
         tabs.append_page(self.shortcuts, Gtk.Label(label=tr("Atajos")))
@@ -168,10 +206,91 @@ class Settings(Gtk.ApplicationWindow):
             self.status.set_text(tr('Perfil ilegible'))
             GLib.idle_add(self.message,tr('Se muestra el perfil original. El perfil personal no se ha modificado.')+'\n'+str(e))
 
+    def detect_display(self,button):
+        button.set_sensitive(False)
+        def query():
+            displays = []
+            error = tr('No se pudo leer la frecuencia activa de las pantallas con xrandr.')
+            try:
+                result = subprocess.run(['xrandr','--current'],capture_output=True,
+                    env=dict(os.environ,LC_ALL='C'),text=True,errors='replace',timeout=4,check=True)
+                displays = active_displays(result.stdout)
+            except FileNotFoundError:
+                error = tr('No se encontró xrandr. Instala x11-xserver-utils en Ubuntu o xorg-xrandr en CachyOS.')
+            except (OSError,subprocess.SubprocessError):
+                pass
+            GLib.idle_add(self.choose_display,displays,error,button)
+        threading.Thread(target=query,daemon=True).start()
+
+    def choose_display(self,displays,error,button):
+        if not self.get_visible(): return False
+        button.set_sensitive(True)
+        if not displays:
+            self.message(error)
+            return False
+        if button is self.destination:
+            return self.choose_destination(displays)
+        spin = self.items['appearance.animationRefresh'][0]
+        limit = int(spin.get_adjustment().get_upper())
+        dialog = Gtk.Dialog(title=tr('Detectar frecuencia'),transient_for=self,modal=True)
+        dialog.add_button(tr('Cancelar'),Gtk.ResponseType.CANCEL)
+        apply = dialog.add_button(tr('Usar frecuencia'),Gtk.ResponseType.OK)
+        apply.get_style_context().add_class('suggested-action')
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,margin=18,spacing=12)
+        dialog.get_content_area().add(box)
+        combo = Gtk.ComboBoxText()
+        for port,mode,hz,primary in displays:
+            number = f'{hz:.2f}'.replace('.',',') if spanish else f'{hz:.2f}'
+            combo.append_text(f'{port}   ·   {mode}   ·   {number} Hz'+('   ·   '+tr('Principal') if primary else ''))
+        box.add(combo)
+        result = Gtk.Label(xalign=0)
+        box.add(result)
+        note = Gtk.Label(xalign=0,wrap=True,max_width_chars=48,
+            label=tr('Solo se copiarán los Hz. La pantalla del mosaico se elige en la pestaña Mosaico.'))
+        note.get_style_context().add_class('dim-label')
+        box.add(note)
+        def rate():
+            return max(1,min(limit,round(displays[combo.get_active()][2],2)))
+        def update(widget):
+            value = f'{rate():.2f}'
+            text = tr('Se aplicará una frecuencia de referencia de {} Hz.').format(value.replace('.',',') if spanish else value)
+            if displays[combo.get_active()][2] > limit:
+                text += '\n'+tr('El máximo de Skippy-XD es de {} Hz.').format(limit)
+            result.set_text(text)
+        combo.connect('changed',update)
+        combo.set_active(next((i for i,d in enumerate(displays) if d[3]),0))
+        dialog.show_all()
+        if dialog.run() == Gtk.ResponseType.OK:
+            spin.set_value(rate())
+        dialog.destroy()
+        return False
+
+    def choose_destination(self,displays):
+        dialog = Gtk.Dialog(title=tr('Pantalla del mosaico'),transient_for=self,modal=True)
+        dialog.add_button(tr('Cancelar'),Gtk.ResponseType.CANCEL)
+        apply = dialog.add_button(tr('Usar pantalla'),Gtk.ResponseType.OK)
+        apply.get_style_context().add_class('suggested-action')
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,margin=18,spacing=12)
+        dialog.get_content_area().add(box)
+        combo = Gtk.ComboBoxText()
+        combo.append('auto',tr('Seguir al puntero'))
+        for port,mode,hz,primary in displays:
+            combo.append(port,f'{port}   ·   {mode}'+('   ·   '+tr('Principal') if primary else ''))
+        if not combo.set_active_id(self.output): combo.set_active_id('auto')
+        box.add(combo)
+        box.add(Gtk.Label(label=tr('Elige dónde abrir el mosaico. La frecuencia de la animación no cambiará.'),xalign=0,wrap=True,max_width_chars=48))
+        dialog.show_all()
+        if dialog.run() == Gtk.ResponseType.OK:
+            self.output = combo.get_active_id()
+            self.changed()
+        dialog.destroy()
+        return False
+
     def load(self,data):
         self.loading = True
         self.data = data
         values = DEFAULT | parse(data)
+        self.output = values.get('multimonitor.targetOutput','auto')
         for key,(w,t) in self.items.items():
             v = values[key]
             if t is bool: w.set_active(v.lower() in ('true','1','yes'))
@@ -181,13 +300,14 @@ class Settings(Gtk.ApplicationWindow):
                 w.set_rgba(color)
             elif isinstance(t,dict):
                 if not w.set_active_id(v): raise ValueError(v)
+            elif key == 'appearance.animationRefresh': w.set_value(float(v.replace(',','.')))
             else: w.set_value(int(v))
         self.initial = self.values()
         self.loading = False
         self.changed()
 
     def values(self):
-        result = {}
+        result = {'multimonitor.targetOutput':self.output}
         for key,(w,t) in self.items.items():
             if t is bool:
                 v = str(int(w.get_active())) if key.startswith('deq.') else str(w.get_active()).lower()
@@ -195,12 +315,14 @@ class Settings(Gtk.ApplicationWindow):
                 c = w.get_rgba()
                 v = '#' + ''.join('%02X'%round(x*255) for x in (c.red,c.green,c.blue))
             elif isinstance(t,dict): v = w.get_active_id()
+            elif key == 'appearance.animationRefresh': v = f'{w.get_value():.2f}'
             else: v = str(w.get_value_as_int())
             result[key] = v
         return result
 
     def changed(self,*args):
         if self.loading: return
+        self.destination.set_label((tr('Seguir al puntero') if self.output == 'auto' else self.output)+'…')
         v = self.values()
         self.dirty = v != self.initial or self.shortcuts.dirty
         self.status.set_text(tr('Sin guardar') if self.dirty else tr('Perfil original') if self.data == BASE else tr('Guardado'))

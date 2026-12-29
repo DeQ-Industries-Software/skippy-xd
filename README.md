@@ -18,13 +18,13 @@ This edition requires **X11** and has been tested with XFCE and XFWM4. Run `echo
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y git build-essential meson ninja-build pkg-config util-linux libx11-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxft-dev libxinerama-dev libxrender-dev libxpresent-dev libjpeg-dev libpng-dev libgif-dev zlib1g-dev python3-gi gir1.2-gtk-3.0
+sudo apt-get install -y git build-essential meson ninja-build pkg-config util-linux libx11-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxft-dev libxinerama-dev libxrender-dev libxpresent-dev libxrandr-dev x11-xserver-utils libjpeg-dev libpng-dev libgif-dev zlib1g-dev python3-gi gir1.2-gtk-3.0
 ```
 
 ### CachyOS or Arch Linux
 
 ```bash
-sudo pacman -S --needed git base-devel meson ninja pkgconf util-linux libx11 libxcomposite libxdamage libxext libxfixes libxft libxinerama libxrender libxpresent libjpeg-turbo libpng giflib zlib python-gobject gtk3
+sudo pacman -S --needed git base-devel meson ninja pkgconf util-linux libx11 libxcomposite libxdamage libxext libxfixes libxft libxinerama libxrender libxpresent libxrandr xorg-xrandr libjpeg-turbo libpng giflib zlib python-gobject gtk3
 ```
 
 ## 2. Build v1.1.0 on a new machine
@@ -67,7 +67,9 @@ Open **Skippy-XD Settings → Shortcuts**. Choose **Capture** next to Keyboard o
 - **Mouse** supports the middle button and side buttons, optionally with modifiers. This replaces the button’s usual action. Pause any other remapper that uses it first.
 - **Startup** lets you start Skippy-XD in the background at login without opening the overview. Enable this and click **Save** to keep your mouse shortcut available across sessions. The keyboard launcher also works without a resident process.
 
-### Upgrading from 1.0.0
+### Updating an existing installation
+
+If you downloaded an earlier build of 1.1.0, download the current archive and its matching checksum together. The release tag is still `v1.1.0`. Install the updated dependencies above, including the RandR development library and the `xrandr` command.
 
 Build in a fresh directory and run `./instalar-menu` there. Your personal profile stays in place. If your keyboard shortcut points to an older installation, update its path in XFCE before deleting that directory. The application stores the startup command and mouse binding in `~/.config/autostart/skippy-deq.desktop` and respects `XDG_CONFIG_HOME`. Reconfigure these settings if you move the installation.
 
@@ -104,7 +106,18 @@ To restore defaults without opening GTK, run `./ajustes --restaurar` from the in
 
 If the `[deq]` section is missing, Skippy uses the original defaults. With `returnMs = 0`, the return animation takes 7/6 of the opening duration plus a synchronization delay. The switches `reverseEnabled`, `fadeEnabled` and `ringEnabled` accept `1` or `0`. Set `ringWidth`, `ringGap` and `ringRadius` in pixels and `ringColor` as a hexadecimal RGB value.
 
-The default profile targets 60 Hz with `animationDuration = 286`, `animationRefresh = 60` and `includeFrame = true`. If you change monitors, run `xrandr --current` and set `animationRefresh` to the primary monitor’s refresh rate rounded to the nearest whole hertz.
+### Overview display and refresh rate
+
+Choose where the overview opens and how Skippy times its animations separately.
+
+| Setting | What it controls |
+| --- | --- |
+| **Layout → Overview display** | Select a connected display by name or choose **Follow pointer**. If the selected display is disconnected, Skippy uses the display under the pointer. |
+| **Motion → Detect Hz…** | Read active modes with `xrandr --current`. Pick a display and click **Use refresh rate** to copy its rate into the reference field. You can also enter a value manually. |
+
+For example, you can keep the overview on HDMI-1 while changing the reference rate from 60.00 to 59.82 Hz. Click **Preview** to try the change, then **Save** to keep it. Detection reads the current refresh rate once. It leaves your desktop resolution, refresh rate and primary display unchanged.
+
+The reference rate accepts 1–200 Hz with two decimal places. The configuration file uses a decimal point, for example `animationRefresh = 59.82` under `[appearance]`. Existing integer values still work. The default profile uses 60 Hz, a 286 ms opening animation and visible window frames. The destination is stored as `targetOutput` under `[multimonitor]`, with `auto` for **Follow pointer**.
 
 Skippy uses XPresent when available. Run `SKIPPY_TIMING=1 ./iniciar 2>timing.log` to record presentation timing. MSC values count X server refresh cycles. They cannot tell you exactly what appeared on the physical display.
 

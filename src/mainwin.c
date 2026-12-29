@@ -18,6 +18,7 @@
  */
 
 #include "skippy.h"
+#include <X11/extensions/Xrandr.h>
 
 void
 XRenderTintBorder(session_t *ps,
@@ -598,7 +599,31 @@ mainwin_update(MainWin *mw)
 	XQueryPointer(ps->dpy, ps->root, &dummy_w, &dummy_w, &root_x, &root_y, &dummy_i, &dummy_i, &dummy_u);
 	printfdf(false, "(): XINERAMA +%i+%i\n", root_x, root_y);
 	
-	printfdf(false, "(): XINERAMA --> figuring out which screen we're on... ");
+	// Resolve the connector again on each invocation so moving the monitor
+    // or unplugging it never leaves a stale set of screen coordinates.
+    const char *target = ps->o.targetOutput;
+    if (*target && strcmp(target, "auto")) {
+        XRRScreenResources *res = XRRGetScreenResourcesCurrent(ps->dpy, ps->root);
+        if (res) {
+            for (int n = 0; n < res->noutput; ++n) {
+                XRROutputInfo *out = XRRGetOutputInfo(ps->dpy, res, res->outputs[n]);
+                if (!out) continue;
+                bool match = out->crtc && out->connection == RR_Connected &&
+                    strlen(target) == (size_t)out->nameLen && !memcmp(target, out->name, out->nameLen);
+                if (match) {
+                    XRRCrtcInfo *crtc = XRRGetCrtcInfo(ps->dpy, res, out->crtc);
+                    if (crtc) {
+                        root_x = crtc->x + crtc->width / 2;
+                        root_y = crtc->y + crtc->height / 2;
+                        XRRFreeCrtcInfo(crtc);
+                    }
+                }
+                XRRFreeOutputInfo(out);
+                if (match) break;
+            }
+            XRRFreeScreenResources(res);
+        }
+    }
 	iter = mw->xin_info;
 	for(i = 0; i < mw->xin_screens; ++i)
 	{

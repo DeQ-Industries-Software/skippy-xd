@@ -1027,7 +1027,7 @@ static void stage_next(MainWin *mw)
 {
 	if (!mw->animation_buffer || mw->exit_layer || mw->transition_cover ||
 			mw->ps->o.mode != PROGMODE_EXPOSE || getenv("SKIPPY_SERIAL")) return;
-	long count = (mw->ps->o.animationDuration * mw->ps->o.animationRefresh + 500L) / 1000L;
+	long count = lround(mw->ps->o.animationDuration * mw->ps->o.animationRefresh / 1000.0);
 	if (count < 2) return;
 	int index = (int)(mw->current_position * count + 0.5f) + 1;
 	if (index >= count) return;
@@ -1280,7 +1280,7 @@ static bool animate_selection(MainWin *mw)
 		XFreePixmap(d, pix);
 		mw->exit_alpha = 65535;
 	}
-	const long step = 1000000L / mw->ps->o.animationRefresh;
+	const long step = lround(1000000.0 / mw->ps->o.animationRefresh);
 	if (getenv("SKIPPY_TIMING")) fprintf(stderr, "reverse start\n");
 	anime(mw, order, 1.0f);
 	if (!mw->presented) XSync(d, False);
@@ -2202,11 +2202,11 @@ mainloop(session_t *ps, bool activate_on_start) {
 			{
 				// Fit the interpolation to whole refresh intervals, including
 				// the final handoff, without rounding each step to milliseconds.
-				long fps = ps->o.animationRefresh;
+				const double fps = ps->o.animationRefresh;
 				long duration = ps->o.animationDuration * 1000L;
-				long intervals = MAX(1L, (duration * fps + 500000L) / 1000000L);
+				long intervals = MAX(1L, lround(duration * fps / 1000000.0));
 				long elapsed = (long)(mw->refresh_last - mw->refresh_start);
-				motion_us = ((elapsed * fps + 1000000L) * duration) / (intervals * 1000000L);
+				motion_us = lround((elapsed * fps / 1000000.0 + 1.0) * duration / intervals);
 			}
 			int timeslice = (motion_us + 100) / 1000;
 			int starttime = 0;
@@ -2251,9 +2251,9 @@ mainloop(session_t *ps, bool activate_on_start) {
 				// Bound X11 backlog and schedule against the original timeline.
 				if (!mw->presented) XSync(ps->dpy, False);
 				last_rendered = time_in_millis();
-				long fps = ps->o.animationRefresh;
-				long tick = (now - animation_epoch) * fps / 1000000L + 1;
-				next_frame = mw->presented ? now : animation_epoch + (tick * 1000000L + fps - 1) / fps;
+				const double fps = ps->o.animationRefresh;
+				long tick = (long)((now - animation_epoch) * fps / 1000000.0) + 1;
+				next_frame = mw->presented ? now : animation_epoch + (long)ceil(tick * 1000000.0 / fps);
 				if (getenv("SKIPPY_TIMING"))
 					fprintf(stderr, "frame %ld us, X11 %ld us\n", now - animation_epoch, frame_us() - now);
 			}
@@ -3389,6 +3389,8 @@ load_config_file(session_t *ps)
 	}
     config_get_bool_wrap(config, "system", "pseudoTrans", &ps->o.pseudoTrans);
 
+    snprintf(ps->o.targetOutput, sizeof(ps->o.targetOutput), "%s",
+             config_get(config, "multimonitor", "targetOutput", "auto"));
     config_get_bool_wrap(config, "multimonitor", "showOnlyCurrentMonitor", &ps->o.showOnlyCurrentMonitor);
     config_get_bool_wrap(config, "multimonitor", "showOnlyCurrentScreen", &ps->o.filterxscreen);
 	{
@@ -3483,7 +3485,10 @@ load_config_file(session_t *ps)
     config_get_int_wrap(config, "deq", "ringEnabled", &ps->o.ringEnabled, 0, 1);
     snprintf(ps->o.ringColor, sizeof(ps->o.ringColor), "%s", config_get(config, "deq", "ringColor", "#2997FF"));
     config_get_int_wrap(config, "appearance", "animationDuration", &ps->o.animationDuration, 0, 2000);
-    config_get_int_wrap(config, "appearance", "animationRefresh", &ps->o.animationRefresh, 1, 200);
+    config_get_double_wrap(config, "appearance", "animationRefresh", &ps->o.animationRefresh, 1, 200);
+    if (!isfinite(ps->o.animationRefresh)) ps->o.animationRefresh = 60.0;
+    if (getenv("SKIPPY_TIMING"))
+        fprintf(stderr, "reference %.2f Hz, interval %.2f us\n", ps->o.animationRefresh, 1000000.0 / ps->o.animationRefresh);
 
     {
         const char *sspec = config_get(config, "appearance", "background", "#00000055");

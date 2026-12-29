@@ -1,6 +1,11 @@
 # Changelog
 
-## 1.1.0 · Keyboard and mouse shortcuts
+## 1.1.0 · Display selection, refresh rates and shortcuts
+
+- Choose a display for the overview or follow the pointer. If the chosen display is unavailable, the overview follows the pointer.
+- Detect the active refresh rate of any connected display without changing where the overview opens or modifying the desktop display settings.
+- Preserve two decimal places in the settings panel, saved profile and animation timing. Rates such as 59.82 Hz and 60.00 Hz now remain distinct.
+- Add the RandR development library and `xrandr` utility to the Ubuntu and CachyOS installation instructions.
 
 - Capture a keyboard shortcut in XFCE or assign a middle or side mouse button directly in Skippy-XD. Press the same shortcut again to return to the original window.
 - Use the new Startup tab to run Skippy-XD in the background at login, independently of the mouse assignment.
