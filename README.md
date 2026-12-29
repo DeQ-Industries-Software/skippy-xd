@@ -2,7 +2,9 @@
 
 See all your windows at a glance on Linux with X11. Open the overview with **a keyboard shortcut of your choice or even a mouse button**. Select a window to switch to it, or use the same shortcut again to return to where you started.
 
-DeQuevedo’s edition adds a smooth return animation, a rounded selection border, window labels and a GTK settings panel. It keeps XFWM4 window frames visible and excludes the Plank dock from the overview.
+DeQuevedo’s edition adds a smooth return animation, a rounded selection border, window labels and a GTK settings panel. It keeps XFWM4 window frames visible.
+
+**Plank support is built in.** Leave Plank running with your usual settings. Launch Skippy-XD with the included `./iniciar` script and it will automatically exclude the dock from the overview to prevent a black bar at the bottom of the screen. No changes to Plank are needed.
 
 *DeQuevedo proudly presents yet another fine shitware release no one was waiting for!*
 
