@@ -6,8 +6,10 @@ mkdir -p "$dir"
 cat > "$dir/skippy-deq-settings.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Ajustes de Skippy-XD
-Comment=Personaliza las animaciones y el mosaico de ventanas
+Name=Skippy-XD Settings
+Name[es]=Ajustes de Skippy-XD
+Comment=Customize the window overview, animations and shortcuts
+Comment[es]=Personaliza las animaciones y el mosaico de ventanas
 Exec="$PWD/ajustes"
 Icon=preferences-system-windows
 Categories=Settings;DesktopSettings;

@@ -2,6 +2,9 @@
 set -eu
 cd -- "$(dirname -- "$0")"
 umask 077
+if [[ "${1:-}" != --direct && -z "${SKIPPY_PREVIEW_HOME:-}" ]]; then
+    ./build/skippy-xd --session-activate && exit 0
+fi
 runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/skippy-deq-${DISPLAY//\//_}"
 mkdir -p -- "$runtime"
 fifo="$runtime/toggle"

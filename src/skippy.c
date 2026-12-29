@@ -3669,7 +3669,12 @@ load_config_file(session_t *ps)
 	return RET_SUCCESS;
 }
 
+int skippy_session(int argc, char **argv);
 int main(int argc, char *argv[]) {
+    if (argc > 1 && (!strcmp(argv[1], "--session") || !strcmp(argv[1], "--session-activate") ||
+                     !strcmp(argv[1], "--session-stop"))) {
+        return skippy_session(argc, argv);
+    }
 	launch_us = frame_us();
 	session_t *ps = NULL;
 	int ret = RET_SUCCESS;

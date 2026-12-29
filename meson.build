@@ -5,6 +5,7 @@ project(
 
 skippy_sources = [
   'src/clientwin.c',
+  'src/button.c',
   'src/config.c',
   'src/dlist.c',
   'src/focus.c',

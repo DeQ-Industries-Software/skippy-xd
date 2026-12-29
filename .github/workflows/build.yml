@@ -11,9 +11,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git build-essential meson ninja-build pkg-config util-linux libx11-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxft-dev libxinerama-dev libxrender-dev libxpresent-dev libjpeg-dev libpng-dev libgif-dev zlib1g-dev python3-gi gir1.2-gtk-3.0
       - run: |
+          sha256sum -c SHA256SUMS
           ./compilar
           bash -n instalar-menu
-          python3 -m py_compile ajustes
+          python3 -m py_compile ajustes atajos.py idiomas.py
           export XDG_CONFIG_HOME="$(mktemp -d)"
           ./ajustes --restaurar
           cmp rapido-config/skippy-xd/skippy-xd.rc "$XDG_CONFIG_HOME/skippy-deq/skippy-xd/skippy-xd.rc"

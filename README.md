@@ -1,6 +1,6 @@
-# Skippy-XD · DeQ Industries · v1.0.0
+# Skippy-XD · DeQ Industries · v1.1.0
 
-See all your windows at a glance on Linux with X11. Press **Super+W** to open the overview, select a window to switch to it, or press **Super+W** again to return to where you started.
+See all your windows at a glance on Linux with X11. Assign **Super+W** in Settings, then press it to open the overview, select a window to switch to it, or press **Super+W** again to return to where you started.
 
 DeQuevedo’s edition adds a smooth return animation, a rounded selection border, window labels and a GTK settings panel. It keeps XFWM4 window frames visible and excludes the Plank dock from the overview.
 
@@ -27,14 +27,14 @@ sudo apt-get install -y git build-essential meson ninja-build pkg-config util-li
 sudo pacman -S --needed git base-devel meson ninja pkgconf util-linux libx11 libxcomposite libxdamage libxext libxfixes libxft libxinerama libxrender libxpresent libjpeg-turbo libpng giflib zlib python-gobject gtk3
 ```
 
-## 2. Build v1.0.0 on a new machine
+## 2. Build v1.1.0 on a new machine
 
 Open a terminal in your desktop session and run these commands as a regular user. Choose a fresh installation directory.
 
 ```bash
 mkdir -p ~/.local/opt
-git clone --branch v1.0.0 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.0.0
-cd ~/.local/opt/skippy-v1.0.0
+git clone --branch v1.1.0 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.0
+cd ~/.local/opt/skippy-v1.1.0
 sha256sum -c SHA256SUMS
 ./compilar
 ./instalar-menu
@@ -45,13 +45,13 @@ Press **Esc** to close the overview. Open **Ajustes de Skippy-XD** (Skippy-XD Se
 
 ### Rebuild offline
 
-Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.0.0) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
+Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.0) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
 
 ```bash
-sha256sum -c skippy-deq-v1.0.0.tar.gz.sha256
+sha256sum -c skippy-deq-v1.1.0.tar.gz.sha256
 mkdir -p ~/.local/opt
-tar -xzf skippy-deq-v1.0.0.tar.gz -C ~/.local/opt
-cd ~/.local/opt/skippy-deq-v1.0.0
+tar -xzf skippy-deq-v1.1.0.tar.gz -C ~/.local/opt
+cd ~/.local/opt/skippy-deq-v1.1.0
 ./compilar
 ./instalar-menu
 ./iniciar
@@ -59,7 +59,19 @@ cd ~/.local/opt/skippy-deq-v1.0.0
 
 The build creates `build/skippy-xd`. Always launch it through `./iniciar` to load your profile and enable the shortcut toggle. Nothing needs to be installed in `/usr`. If you change CPUs or distributions, rebuild from a fresh copy of the source. Leave the old `build` directory behind.
 
-## 3. Set up Super+W in XFCE
+## 3. Shortcuts and startup
+
+Open **Skippy-XD Settings → Shortcuts**. Choose **Capture** next to Keyboard or Mouse, press the shortcut, then click **Save**. Press Esc to cancel capture. Use **Remove** and **Save** to clear an assignment.
+
+- **Keyboard** uses XFCE’s `xfconf-query`. Try Super+W, a function key or a combination with Ctrl, Alt or Super.
+- **Mouse** supports the middle button and side buttons, optionally with modifiers. This replaces the button’s usual action. Pause any other remapper that uses it first.
+- **Startup** lets you start Skippy-XD in the background at login without opening the overview. Enable this and click **Save** to keep your mouse shortcut available across sessions. The keyboard launcher also works without a resident process.
+
+### Upgrading from 1.0.0
+
+Build in a fresh directory and run `./instalar-menu` there. Your personal profile stays in place. If Super+W points to an older installation, update its path in XFCE before deleting that directory. The application stores the startup command and mouse binding in `~/.config/autostart/skippy-deq.desktop` and respects `XDG_CONFIG_HOME`. Reconfigure these settings if you move the installation.
+
+### Manual keyboard setup in XFCE
 
 Open **Settings → Keyboard → Application Shortcuts**. Assign **Super+W** to the absolute path printed by `realpath iniciar` from the project directory.
 
@@ -81,13 +93,13 @@ xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Super>w' -n -t st
 
 ## 4. Settings and backups
 
-Open **Ajustes de Skippy-XD** from the XFCE menu or run `./ajustes`. The settings panel is in Spanish.
+Open **Ajustes de Skippy-XD** from the XFCE menu or run `./ajustes`. The settings panel follows your session language. Spanish sessions use Spanish, and other sessions use English.
 
 | Button | What it does |
 | --- | --- |
 | Probar (Preview) | Try your changes without saving. Press Esc to exit. |
-| Guardar (Save) | Apply your profile the next time you open the overview. |
-| Restaurar valores originales (Restore defaults) | Ask for confirmation, then restore the entire original profile, including settings outside the GUI. |
+| Guardar (Save) | Save your profile, shortcuts and startup choice. |
+| Restaurar valores originales (Restore defaults) | Ask for confirmation, then restore the entire original profile, without changing shortcuts or startup. |
 
 Your profile lives in `~/.config/skippy-deq/skippy-xd/skippy-xd.rc`. If you set `XDG_CONFIG_HOME`, it replaces `~/.config`. Each time you overwrite your profile, the previous copy is saved as `skippy-xd.rc.bak`. Copy your personal profile when moving to another machine. Leave the reference profile in `rapido-config` untouched.
 
@@ -107,6 +119,6 @@ Run `./bench/run` from the project directory on Linux with GCC and the build dep
 
 ## Credits and license
 
-Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.0.0. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
+Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.0. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
 
 Changes cover rendering, timing, focus management, thumbnails, labels, selection, filtering and startup. The source archive builds with Meson and contains no binaries or third-party packaging recipes.
