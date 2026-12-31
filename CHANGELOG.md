@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 · Animated return on cancel
+
+- Press Esc or left-click an empty area of the overview to return to the window that was active when you opened Skippy-XD. Highlighting another thumbnail does not change the destination.
+- Both actions now use the same return animation as pressing the shortcut again. They respect your existing animation settings.
+
 ## 1.1.0 · Display selection, refresh rates and shortcuts
 
 - Choose a display for the overview or follow the pointer. If the chosen display is unavailable, the overview follows the pointer.

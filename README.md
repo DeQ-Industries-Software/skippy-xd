@@ -1,6 +1,6 @@
-# Skippy-XD · DeQ Industries · v1.1.0
+# Skippy-XD · DeQ Industries · v1.1.1
 
-See all your windows at a glance on Linux with X11. Open the overview with **a keyboard shortcut of your choice or even a mouse button**. Select a window to switch to it, or use the same shortcut again to return to where you started.
+See all your windows at a glance on Linux with X11. Open the overview with **a keyboard shortcut of your choice or even a mouse button**. Select a window to switch to it, or return to your original window by pressing **Esc**, clicking the background or using the same shortcut again.
 
 DeQuevedo’s edition adds a smooth return animation, a rounded selection border, window labels and a GTK settings panel. It keeps XFWM4 window frames visible.
 
@@ -29,14 +29,14 @@ sudo apt-get install -y git build-essential meson ninja-build pkg-config util-li
 sudo pacman -S --needed git base-devel meson ninja pkgconf util-linux libx11 libxcomposite libxdamage libxext libxfixes libxft libxinerama libxrender libxpresent libxrandr xorg-xrandr libjpeg-turbo libpng giflib zlib python-gobject gtk3
 ```
 
-## 2. Build v1.1.0 on a new machine
+## 2. Build v1.1.1 on a new machine
 
 Open a terminal in your desktop session and run these commands as a regular user. Choose a fresh installation directory.
 
 ```bash
 mkdir -p ~/.local/opt
-git clone --branch v1.1.0 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.0
-cd ~/.local/opt/skippy-v1.1.0
+git clone --branch v1.1.1 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.1
+cd ~/.local/opt/skippy-v1.1.1
 sha256sum -c SHA256SUMS
 ./compilar
 ./instalar-menu
@@ -47,13 +47,13 @@ Press **Esc** to close the overview. Open **Ajustes de Skippy-XD** (Skippy-XD Se
 
 ### Rebuild offline
 
-Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.0) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
+Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.1) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
 
 ```bash
-sha256sum -c skippy-deq-v1.1.0.tar.gz.sha256
+sha256sum -c skippy-deq-v1.1.1.tar.gz.sha256
 mkdir -p ~/.local/opt
-tar -xzf skippy-deq-v1.1.0.tar.gz -C ~/.local/opt
-cd ~/.local/opt/skippy-deq-v1.1.0
+tar -xzf skippy-deq-v1.1.1.tar.gz -C ~/.local/opt
+cd ~/.local/opt/skippy-deq-v1.1.1
 ./compilar
 ./instalar-menu
 ./iniciar
@@ -71,7 +71,7 @@ Open **Skippy-XD Settings → Shortcuts**. Choose **Capture** next to Keyboard o
 
 ### Updating an existing installation
 
-If you downloaded an earlier build of 1.1.0, download the current archive and its matching checksum together. The release tag is still `v1.1.0`. Install the updated dependencies above, including the RandR development library and the `xrandr` command.
+To upgrade from 1.1.0, use the new release archive and its matching checksum or clone the new tag as shown above. No profile migration is required.
 
 Build in a fresh directory and run `./instalar-menu` there. Your personal profile stays in place. If your keyboard shortcut points to an older installation, update its path in XFCE before deleting that directory. The application stores the startup command and mouse binding in `~/.config/autostart/skippy-deq.desktop` and respects `XDG_CONFIG_HOME`. Reconfigure these settings if you move the installation.
 
@@ -85,8 +85,8 @@ If you prefer to set up the shortcut in XFCE, run `realpath iniciar` from the pr
 | --- | --- |
 | Your keyboard shortcut or mouse button | Open the overview |
 | Same shortcut or button again | Return to the original window, even if another thumbnail is highlighted |
-| Left click, Enter or Space | Switch to the selected window |
-| Esc | Cancel without animation |
+| Left-click a thumbnail, press Enter or press Space | Switch to the selected window |
+| Esc or left-click an empty area | Return to the original window with the same animation as the shortcut |
 | Middle click | Ask the application to close the window |
 | Right click | Minimize the window |
 
@@ -129,6 +129,6 @@ Run `./bench/run` from the project directory on Linux with GCC and the build dep
 
 ## Credits and license
 
-Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.0. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
+Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.1. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
 
 Changes cover rendering, timing, focus management, thumbnails, labels, selection, filtering and startup. The source archive builds with Meson and contains no binaries or third-party packaging recipes.

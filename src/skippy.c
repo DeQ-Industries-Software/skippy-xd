@@ -2022,6 +2022,22 @@ mainloop(session_t *ps, bool activate_on_start) {
 
 			animating = false;
 
+			// Resolve cancellation at exit, after the last hover event. Escape,
+			// a background click and the launcher toggle share this path.
+			if (mw->refocus && toggle_fd >= 0 && layout == LAYOUTMODE_EXPOSE) {
+				dlist *item = original ? dlist_find(mw->clientondesktop,
+						clientwin_cmp_func, (void *)original) : NULL;
+				if (item) {
+					mw->client_to_focus = item->data;
+					mw->exit_selected = true;
+					mw->refocus = false;
+				} else {
+					// The initial client may have closed during the overview.
+					mw->client_to_focus_on_cancel = NULL;
+					mw->refocus = true;
+				}
+			}
+
 			bool focus_ready = false;
 			if (mw->exit_selected && !mw->refocus && layout == LAYOUTMODE_EXPOSE &&
 					ps->o.pseudoTrans && ps->o.animationDuration > 0 && ps->o.reverseEnabled && getenv("SKIPPY_REVERSE"))
@@ -2630,17 +2646,7 @@ mainloop(session_t *ps, bool activate_on_start) {
 		if (mw && !die && !animating && (r_fd[2].revents & POLLIN)) {
 			char cmd;
 			if (read(toggle_fd, &cmd, 1) == 1 && cmd == 't') {
-				dlist *item = original ? dlist_find(mw->clientondesktop,
-						clientwin_cmp_func, (void *)original) : NULL;
-				if (item) {
-					mw->client_to_focus = item->data;
-					mw->exit_selected = true;
-					mw->refocus = false;
-				} else {
-					// The initial client may have closed during the overview.
-					mw->client_to_focus_on_cancel = NULL;
-					mw->refocus = true;
-				}
+				mw->refocus = true;
 				die = true;
 				continue;
 			}
