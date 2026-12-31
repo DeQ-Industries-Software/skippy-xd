@@ -231,6 +231,20 @@ tooltip_move(Tooltip *tt, ClientWin *cw) {
 	x = MIN(MAX(0, x), tt->mainwin->x + tt->mainwin->width - tt->width);
 	y = MIN(MAX(0, y), tt->mainwin->y + tt->mainwin->height - tt->height);
 	
+	// Keep the configured gap unless the next row would cover the label.
+	if (cw->paneltype == WINTYPE_WINDOW && ps->o.mode != PROGMODE_PAGING) {
+		foreach_dlist (tt->mainwin->clientondesktop) {
+			ClientWin *other = iter->data;
+			if (other == cw) continue;
+			if (x < other->mini.x + (int)other->mini.width &&
+					x + (int)tt->width > other->mini.x &&
+					y < other->mini.y + (int)other->mini.height &&
+					y + (int)tt->height > other->mini.y) {
+				y = MAX(cw->mini.y, cw->mini.y + (int)cw->mini.height - (int)tt->height - 5);
+				break;
+			}
+		}
+	}
 	XMoveWindow(tt->mainwin->ps->dpy, tt->window, x, y);
 }
 

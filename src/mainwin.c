@@ -738,6 +738,7 @@ mainwin_unmap(MainWin *mw)
 
 void
 mainwin_destroy(MainWin *mw) {
+	if (mw->minimized_label) XRenderFreePicture(mw->ps->dpy, mw->minimized_label);
 	release_frames(mw);
 	if (mw->animation_buffer) {
 		XRenderFreePicture(mw->ps->dpy, mw->animation_buffer);

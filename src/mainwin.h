@@ -36,6 +36,8 @@ struct _mainwin_t {
 	Window window;
 	Picture background;
 	Picture animation_buffer, animation_base;
+	Picture minimized_label;
+	int minimized_width, minimized_height;
 	Window transition_cover, exit_layer;
 	bool exit_visible, exit_selected;
 	Picture exit_start;

@@ -18,6 +18,7 @@
  */
 
 #include "skippy.h"
+#include <locale.h>
 
 #define INTERSECTS(x1, y1, w1, h1, x2, y2, w2, h2) \
 	(((x1 >= x2 && x1 < (x2 + w2)) || (x2 >= x1 && x2 < (x1 + w1))) && \
@@ -389,6 +390,29 @@ clientwin_update3(ClientWin *cw) {
 		XRenderSetPictureFilter(ps->dpy, cw->shadow, FilterBest, 0, 0);
 	}
 
+	else if (!cw->shadow && cw->paneltype == WINTYPE_WINDOW) {
+		Display *d = ps->dpy;
+		Window owner = XGetSelectionOwner(d, XInternAtom(d, "_DEQ_SKIPPY_BUTTON_V1", False));
+		Atom cache = XInternAtom(d, "_DEQ_MINIMIZED_FRAMES", True);
+		if (owner && cache) {
+			winprop_t list = wid_get_prop(ps, owner, cache, 512, XA_CARDINAL, 32);
+			for (unsigned long i = 0; i+1 < list.nitems; i += 2) {
+				if (list.data32[i] != cw->src.window) continue;
+				Pixmap saved = list.data32[i+1];
+				Window root;
+				int x, y;
+				unsigned w, h, b, depth;
+				if (XGetGeometry(d, saved, &root, &x, &y, &w, &h, &b, &depth) &&
+						w == wattr.width && h == wattr.height && depth == wattr.depth) {
+					cw->shadow = XRenderCreatePicture(d, saved, cw->src.format, 0, NULL);
+					XRenderSetPictureFilter(d, cw->shadow, FilterBest, NULL, 0);
+				}
+				break;
+			}
+			free_winprop(&list);
+		}
+	}
+
 	// Get window icon
 	if (cw->icon_pict)
 		free_pictw(ps, &cw->icon_pict);
@@ -427,6 +451,102 @@ clientwin_update2_desktop(session_t *ps, MainWin *mw, ClientWin *cw) {
 			ps->o.fillSpec.alg, ps->o.fillSpec.valg,
 			&ps->o.fillSpec.c);
 	return cw->pict_filled;
+}
+
+// Rasterize the caption once per overview, including its one-pixel frame.
+static const XRenderColor minimize_blue = {0x9898, 0xcaca, 0xffff, 0xffff};
+
+static void
+prepare_minimized_label(MainWin *mw)
+{
+	if (mw->minimized_label || mw->minimized_width) return;
+	mw->minimized_width = -1;
+	Display *d = mw->ps->dpy;
+	const char *lang = getenv("LANGUAGE");
+	if (!lang || !*lang) lang = setlocale(LC_MESSAGES, NULL);
+	const FcChar8 *text = (const FcChar8 *)(lang && !strncmp(lang, "es", 2)
+			? "Minimizado" : "Minimized");
+	int len = strlen((const char *)text);
+	XftFont *font = XftFontOpenName(d, DefaultScreen(d), "sans:bold:pixelsize=14");
+	if (!font) return;
+	XGlyphInfo ext;
+	XftTextExtentsUtf8(d, font, text, len, &ext);
+	int w = ext.xOff + 22, h = font->ascent + font->descent + 10;
+	Pixmap pix = XCreatePixmap(d, mw->window, w, h, mw->depth);
+	XftDraw *draw = XftDrawCreate(d, pix, mw->visual, mw->colormap);
+	XftColor color;
+	if (draw && XftColorAllocValue(d, mw->visual, mw->colormap, &minimize_blue, &color)) {
+		Picture label = XRenderCreatePicture(d, pix, XRenderFindVisualFormat(d, mw->visual), 0, NULL);
+		XRenderColor dark = {0x1717, 0x2121, 0x3030, 0xffff};
+		XRenderFillRectangle(d, PictOpSrc, label, &minimize_blue, 0, 0, w, h);
+		XRenderFillRectangle(d, PictOpSrc, label, &dark, 1, 1, w-2, h-2);
+		XftDrawStringUtf8(draw, &color, font, 11, 5 + font->ascent, text, len);
+		XftColorFree(d, mw->visual, mw->colormap, &color);
+		mw->minimized_label = label;
+		mw->minimized_width = w;
+		mw->minimized_height = h;
+	}
+	if (draw) XftDrawDestroy(draw);
+	XFreePixmap(d, pix);
+	XftFontClose(d, font);
+}
+
+static void
+paint_minimized(ClientWin *cw, Picture target, int x, int y)
+{
+	Display *dpy = cw->mainwin->ps->dpy;
+	int w = cw->mini.width, h = cw->mini.height;
+	XRenderColor bg = cw->mainwin->ps->o.fillSpec.c;
+	bool saved = cw->mode == CLIDISP_ZOMBIE || cw->mode == CLIDISP_ZOMBIE_ICON;
+	if (saved) {
+		// Blend black over the image without reducing its opacity.
+		XRenderColor shade = {0, 0, 0, 0x3333};
+		XRenderFillRectangle(dpy, PictOpOver, target, &shade, x, y, w, h);
+	} else {
+		bg.alpha = 0xffff;
+		XRenderFillRectangle(dpy, PictOpSrc, target, &bg, x, y, w, h);
+	}
+	MainWin *mw = cw->mainwin;
+	prepare_minimized_label(mw);
+	int lw = mw->minimized_width, lh = mw->minimized_height;
+	if (mw->minimized_label && w >= lw + 4 && h >= lh + 36) {
+		int slot = MIN(65, h - lh - 12);
+		int top = y + (h - slot - lh - 7)/2;
+		XRenderComposite(dpy, PictOpSrc, mw->minimized_label, None, target, 0, 0, 0, 0,
+				x + (w - lw)/2, top + slot + 7, lw, lh);
+		y = top;
+		h = slot;
+	}
+	pictw_t *icon = cw->icon_pict_filler ? cw->icon_pict_filler : cw->icon_pict;
+	if (cw->mode == CLIDISP_ICON && icon && icon->width <= w && icon->height <= h) {
+		XRenderComposite(dpy, PictOpOver, icon->pict, None, target, 0, 0, 0, 0,
+				x + (w - icon->width)/2, y + (h - icon->height)/2, icon->width, icon->height);
+		return;
+	}
+	int u = MIN(w / 16, h / 13);
+	if (u > 5) u = 5;
+	if (!u) return;
+	x += w/2 - 7*u;
+	y += (h - 13*u)/2 + u;
+	if (saved) {
+		bg = (XRenderColor){0x1414, 0x1c1c, 0x2626, 0xe000};
+		XRenderFillRectangle(dpy, PictOpOver, target, &bg, x-u, y-u, 16*u, 13*u);
+	}
+	XRenderColor ink = bg.green < 0x8000
+		? minimize_blue
+		: (XRenderColor){0x1717, 0x3838, 0x5656, 0xffff};
+	XRectangle lines[] = {
+		{x,y,14*u,2*u}, {x,y+2*u,u,8*u}, {x+13*u,y+2*u,u,8*u},
+		{x,y+10*u,14*u,u}, {x+4*u,y+7*u,6*u,u}
+	};
+	XRenderFillRectangles(dpy, PictOpSrc, target, &ink, lines, 5);
+}
+
+static bool
+minimized_tile(const ClientWin *cw)
+{
+	return cw->zombie && cw->paneltype == WINTYPE_WINDOW &&
+			(cw->mode == CLIDISP_FILLED || cw->mode == CLIDISP_ICON);
 }
 
 static inline bool
@@ -478,6 +598,8 @@ clientwin_update2(ClientWin *cw) {
 	session_t *ps = mw->ps;
 
 	clientwin_free_res2(ps, cw);
+
+	if (minimized_tile(cw)) return true;
 
 	switch (cw->mode) {
 		case CLIDISP_DESKTOP:
@@ -550,11 +672,24 @@ clientwin_repaint(ClientWin *cw, const XRectangle *pbound)
 	session_t *ps = mw->ps;
 	Picture source = None;
 	int s_x = 0, s_y = 0, s_w = cw->mini.width, s_h = cw->mini.height;
+	// Repaint the complete frozen image so shading never accumulates.
+	bool frozen = cw->paneltype == WINTYPE_WINDOW &&
+			(cw->mode == CLIDISP_ZOMBIE || cw->mode == CLIDISP_ZOMBIE_ICON);
+	if (frozen) pbound = NULL;
 	if (pbound) {
 		s_x = pbound->x;
 		s_y = pbound->y;
 		s_w = pbound->width;
 		s_h = pbound->height;
+	}
+
+	if (minimized_tile(cw)) {
+		if (mw->animation_buffer) {
+			paint_minimized(cw, mw->animation_buffer, cw->mini.x, cw->mini.y);
+			return;
+		}
+		paint_minimized(cw, cw->destination, 0, 0);
+		goto tint;
 	}
 
 	switch (cw->mode) {
@@ -589,7 +724,7 @@ clientwin_repaint(ClientWin *cw, const XRectangle *pbound)
 	{
 		Picture mask = mw->normalPicture;
 		if (cw->zombie)
-			mask = mw->shadowPicture;
+			mask = (source == cw->shadow) ? None : mw->shadowPicture;
 
 		if (mw->animation_buffer && cw->paneltype == WINTYPE_WINDOW) {
 			if (source == cw->origin || source == cw->shadow) {
@@ -641,6 +776,7 @@ clientwin_repaint(ClientWin *cw, const XRectangle *pbound)
 			XRenderComposite(ps->dpy, PictOpOver, source, mask,
 					mw->animation_buffer, 0, 0, 0, 0,
 					cw->mini.x, cw->mini.y, s_w, s_h);
+			if (frozen) paint_minimized(cw, mw->animation_buffer, cw->mini.x, cw->mini.y);
 			return;
 		}
 		if (!ps->o.pseudoTrans) {
@@ -654,6 +790,8 @@ clientwin_repaint(ClientWin *cw, const XRectangle *pbound)
 			XRenderComposite(ps->dpy, PictOpOver, source, mask,
 					cw->destination, s_x, s_y, 0, 0, s_x, s_y, s_w, s_h);
 		}
+
+		if (frozen) paint_minimized(cw, cw->destination, 0, 0);
 
 		if (ps->o.background
 				 && ((cw->paneltype == WINTYPE_PANEL && ps->o.panel_tinting)
@@ -717,6 +855,7 @@ clientwin_repaint(ClientWin *cw, const XRectangle *pbound)
 		}
 	}
 
+tint:
 	// Tinting
 	if (cw->paneltype == WINTYPE_WINDOW)
 	{
@@ -1048,7 +1187,7 @@ clientwin_tooltip(ClientWin *cw) {
 			label = wm_get_desktop_name(mw->ps, cw->slots);
 			len = strlen((char*)label);
 		}
-		else if (ps->o.tooltip_option == 0) {
+		else if (ps->o.tooltip_option == 0 || minimized_tile(cw)) {
 			label = wm_get_window_title(ps, cw->wid_client, &len);
 
 			if (!label)

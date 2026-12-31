@@ -1,4 +1,4 @@
-# Skippy-XD · DeQ Industries · v1.1.1
+# Skippy-XD · DeQ Industries · v1.1.2
 
 See all your windows at a glance on Linux with X11. Open the overview with **a keyboard shortcut of your choice or even a mouse button**. Select a window to switch to it, or return to your original window by pressing **Esc**, clicking the background or using the same shortcut again.
 
@@ -13,6 +13,14 @@ DeQuevedo’s edition adds a smooth return animation, a rounded selection border
 ## Before you start
 
 This edition requires **X11** and has been tested with XFCE and XFWM4. Run `echo "$XDG_SESSION_TYPE"` in a terminal. If it prints `wayland`, log in to an X11 session such as XFCE before starting Skippy.
+
+### Minimized windows and labels
+
+Enable **Startup** in Settings and save your changes to keep the background process running. With X11 compositing enabled, Skippy can then show the last visible image of a minimized window. A slightly darker preview with a blue minimize symbol and a framed **Minimized** label identifies the minimized window. The image stays frozen until you restore the window. Skippy keeps these previews in memory only, with a 128 MiB budget for retained window images. The oldest images are released first.
+
+If the window was already minimized when Skippy started, restore it once and minimize it again. When no image is available, Skippy shows the window title and an application icon or a small window symbol on a solid background.
+
+Labels stay above the previews. If a label would overlap a neighboring preview, Skippy moves it inside its own window near the bottom edge.
 
 ## 1. Install dependencies
 
@@ -29,14 +37,14 @@ sudo apt-get install -y git build-essential meson ninja-build pkg-config util-li
 sudo pacman -S --needed git base-devel meson ninja pkgconf util-linux libx11 libxcomposite libxdamage libxext libxfixes libxft libxinerama libxrender libxpresent libxrandr xorg-xrandr libjpeg-turbo libpng giflib zlib python-gobject gtk3
 ```
 
-## 2. Build v1.1.1 on a new machine
+## 2. Build v1.1.2 on a new machine
 
 Open a terminal in your desktop session and run these commands as a regular user. Choose a fresh installation directory.
 
 ```bash
 mkdir -p ~/.local/opt
-git clone --branch v1.1.1 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.1
-cd ~/.local/opt/skippy-v1.1.1
+git clone --branch v1.1.2 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.2
+cd ~/.local/opt/skippy-v1.1.2
 sha256sum -c SHA256SUMS
 ./compilar
 ./instalar-menu
@@ -47,13 +55,13 @@ Press **Esc** to close the overview. Open **Ajustes de Skippy-XD** (Skippy-XD Se
 
 ### Rebuild offline
 
-Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.1) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
+Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.2) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
 
 ```bash
-sha256sum -c skippy-deq-v1.1.1.tar.gz.sha256
+sha256sum -c skippy-deq-v1.1.2.tar.gz.sha256
 mkdir -p ~/.local/opt
-tar -xzf skippy-deq-v1.1.1.tar.gz -C ~/.local/opt
-cd ~/.local/opt/skippy-deq-v1.1.1
+tar -xzf skippy-deq-v1.1.2.tar.gz -C ~/.local/opt
+cd ~/.local/opt/skippy-deq-v1.1.2
 ./compilar
 ./instalar-menu
 ./iniciar
@@ -129,6 +137,6 @@ Run `./bench/run` from the project directory on Linux with GCC and the build dep
 
 ## Credits and license
 
-Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.1. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
+Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.2. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
 
 Changes cover rendering, timing, focus management, thumbnails, labels, selection, filtering and startup. The source archive builds with Meson and contains no binaries or third-party packaging recipes.

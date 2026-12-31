@@ -122,7 +122,7 @@ def active_displays(output):
 
 class Settings(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app,title=tr('Ajustes de Skippy-XD') + ' · DeQ Industries v1.1.1')
+        super().__init__(application=app,title=tr('Ajustes de Skippy-XD') + ' · DeQ Industries v1.1.2')
         self.set_default_size(580,450)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=14,margin=16)
         self.add(box)

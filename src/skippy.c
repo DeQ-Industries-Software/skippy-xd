@@ -1003,6 +1003,17 @@ static void paint_clients(MainWin *mw, dlist *clients, float multiplier, float t
 			}
 		}
 	}
+	// The last client now has its final geometry. Stack all labels above
+	// previews but below the transition cover until presentation.
+	if (!mw->animation_buffer && timeslice >= 1.0f && mw->ps->o.tooltip_show &&
+			mw->ps->o.mode != PROGMODE_PAGING) {
+		foreach_dlist (mw->clientondesktop) {
+			ClientWin *cw = iter->data;
+			if (!cw->mapped || !cw->tooltip || !cw->tooltip->text) continue;
+			tooltip_move(cw->tooltip, cw);
+			mainwin_show_child(mw, cw->tooltip->window);
+		}
+	}
 	if (getenv("SKIPPY_TIMING") && clipped) fprintf(stderr, "clipped %d layers\n", clipped);
 }
 
@@ -1192,6 +1203,28 @@ static dlist *paint_order(MainWin *mw, ClientWin *chosen)
 			fprintf(stderr, "layer %#lx\n", ((ClientWin *)iter->data)->wid_client);
 	}
 	return order;
+}
+
+// GTK may route keyboard input through a child of the active client.
+// Ignore a destroyed, hidden or reparented target when the overview ends.
+static void restore_child_focus(session_t *ps, Window client, Window target, int revert)
+{
+	if (!target || target == PointerRoot || target == client) return;
+	Display *d = ps->dpy;
+	Window current;
+	int policy;
+	if (!XGetInputFocus(d, &current, &policy) || current != client) return;
+	XWindowAttributes attr;
+	if (!XGetWindowAttributes(d, target, &attr) || attr.map_state != IsViewable) return;
+	Window w = target;
+	while (w && w != ps->root && w != client) {
+		Window root, parent, *children = NULL;
+		unsigned count;
+		if (!XQueryTree(d, w, &root, &parent, &children, &count)) return;
+		if (children) XFree(children);
+		w = parent;
+	}
+	if (w == client) XSetInputFocus(d, target, revert, CurrentTime);
 }
 
 static void restore_input_focus(Display *d, ClientWin *chosen)
@@ -1963,8 +1996,10 @@ mainloop(session_t *ps, bool activate_on_start) {
 	// A second shortcut invocation writes one byte, waking poll without
 	// sending a synthetic key to the application that happens to have focus.
 	int toggle_fd = activate_on_start && getenv("SKIPPY_TOGGLE_FD9") ? 9 : -1;
-	Window original = None;
+	Window original = None, original_input = None;
+	int original_revert = RevertToParent;
 	if (toggle_fd >= 0) {
+		XGetInputFocus(ps->dpy, &original_input, &original_revert);
 		winprop_t active = wid_get_prop(ps, ps->root, _NET_ACTIVE_WINDOW, 1, XA_WINDOW, 32);
 		original = winprop_get_int(&active);
 		free_winprop(&active);
@@ -2068,6 +2103,8 @@ mainloop(session_t *ps, bool activate_on_start) {
 						else if (ps->o.moveMouse)
 							XWarpPointer(ps->dpy, None, chosen->wid_client, 0, 0, 0, 0,
 									chosen->src.width / 2, chosen->src.height / 2);
+						if (chosen->wid_client == original)
+							restore_child_focus(ps, original, original_input, original_revert);
 						selected = chosen->wid_client;
 					}
 				}

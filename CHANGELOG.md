@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.2 · Minimized window previews and readable labels
+
+- Show the last visible image of minimized windows when the background process is running and X11 compositing is available.
+- Dim saved previews slightly and center a blue minimize symbol over the image. Add a matching “Minimized” or “Minimizado” caption where space allows.
+- Use an opaque tile with the window title and an icon or window symbol when no saved image is available. This prevents blank previews and stray pixels.
+- Restore keyboard focus to the original child window when returning to the same application, provided the child is still visible and belongs to that window.
+- Keep labels above the thumbnails and move them inside their own preview when they would overlap a neighboring window.
+
 ## 1.1.1 · Animated return on cancel
 
 - Press Esc or left-click an empty area of the overview to return to the window that was active when you opened Skippy-XD. Highlighting another thumbnail does not change the destination.

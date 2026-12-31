@@ -14,6 +14,90 @@ static int on_error(Display *d, XErrorEvent *e) {
     return 0;
 }
 
+#include <X11/Xatom.h>
+#include <X11/extensions/Xcomposite.h>
+
+// Name the compositor's existing storage while mapped. Only unmapped
+// frames retain extra storage. Publish handles on our short-lived owner.
+typedef struct {
+    Window frame;
+    Pixmap pixels;
+    int w, h, hidden;
+    unsigned long age;
+} Frame;
+static Frame frames[256];
+static unsigned long serial;
+static Atom cache_atom;
+
+static void publish_frames(Display *d, Window owner) {
+    unsigned long pairs[512], bytes = 0;
+    int n = 0;
+    for (Frame *p = frames; p < frames+256; ++p)
+        if (p->hidden) bytes += 4UL*p->w*p->h;
+    while (bytes > 128UL*1024*1024) {
+        Frame *old = NULL;
+        for (Frame *p = frames; p < frames+256; ++p)
+            if (p->hidden && (!old || p->age < old->age)) old = p;
+        if (!old) break;
+        bytes -= 4UL*old->w*old->h;
+        XFreePixmap(d,old->pixels);
+        *old = (Frame){0};
+    }
+    for (Frame *p = frames; p < frames+256; ++p)
+        if (p->hidden) {
+            pairs[n++] = p->frame;
+            pairs[n++] = p->pixels;
+        }
+    XChangeProperty(d,owner,cache_atom,XA_CARDINAL,32,PropModeReplace,
+                    (unsigned char *)pairs,n);
+}
+
+static void track_frame(Display *d, Window owner, Window w, int event, int width, int height) {
+    Frame *p = NULL, *empty = NULL;
+    for (Frame *i = frames; i < frames+256; ++i) {
+        if (i->frame == w) { p = i; break; }
+        if (!i->frame) empty = i;
+    }
+    if (event == UnmapNotify) {
+        if (p) {
+            p->age = ++serial;
+            p->hidden = 1;
+            publish_frames(d,owner);
+        }
+        return;
+    }
+    if (event == ConfigureNotify &&
+        (!p || p->hidden || (width == p->w && height == p->h))) return;
+    if (p) {
+        int changed = p->hidden;
+        XFreePixmap(d,p->pixels);
+        *p = (Frame){0};
+        if (changed) publish_frames(d,owner);
+    } else p = empty;
+    if (!p || event == DestroyNotify) return;
+    XWindowAttributes a;
+    if (!XGetWindowAttributes(d,w,&a) || a.override_redirect ||
+        a.class != InputOutput || a.map_state != IsViewable) return;
+    failed = 0;
+    Pixmap pixels = XCompositeNameWindowPixmap(d,w);
+    XSync(d,False);
+    if (!failed) *p = (Frame){w,pixels,a.width,a.height,0,0};
+}
+
+static void start_cache(Display *d, Window root, Window owner) {
+    int event, error;
+    if (!XCompositeQueryExtension(d,&event,&error)) return;
+    cache_atom = XInternAtom(d,"_DEQ_MINIMIZED_FRAMES",False);
+    XSelectInput(d,root,SubstructureNotifyMask);
+    Window r,parent,*children = NULL;
+    unsigned count;
+    if (XQueryTree(d,root,&r,&parent,&children,&count)) {
+        for (unsigned i=0;i<count;i++)
+            track_frame(d,owner,children[i],MapNotify,0,0);
+        XFree(children);
+    }
+}
+
 int skippy_session(int argc, char **argv) {
     Display *d = XOpenDisplay(NULL);
     if (!d) return 1;
@@ -67,12 +151,21 @@ int skippy_session(int argc, char **argv) {
     if (failed) return 2;
     XSetSelectionOwner(d,owner,win,CurrentTime);
     if (XGetSelectionOwner(d,owner) != win) return 1;
+    start_cache(d,root,win);
     puts("READY");
     fclose(stdout);
     signal(SIGCHLD,SIG_IGN);
     for (;;) {
         XEvent e;
         XNextEvent(d,&e);
+        if (e.type == MapNotify && !e.xmap.override_redirect)
+            track_frame(d,win,e.xmap.window,e.type,0,0);
+        if (e.type == UnmapNotify)
+            track_frame(d,win,e.xunmap.window,e.type,0,0);
+        if (e.type == DestroyNotify)
+            track_frame(d,win,e.xdestroywindow.window,e.type,0,0);
+        if (e.type == ConfigureNotify && !e.xconfigure.override_redirect)
+            track_frame(d,win,e.xconfigure.window,e.type,e.xconfigure.width,e.xconfigure.height);
         if (e.type == SelectionClear) break;
         if (((e.type == ButtonPress && button && e.xbutton.button == (unsigned)button) ||
              (e.type == ClientMessage && e.xclient.message_type == activate)) && fork()==0) {
