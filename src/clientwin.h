@@ -50,6 +50,7 @@ struct _clientwin_t {
 
 	Pixmap pixmap;
 	Picture origin, destination, shadow, snapshot;
+	bool minimized_ready;
 	Damage damage;
 	float factor, fraction_x, fraction_y;
 	int sample_step;
@@ -100,6 +101,7 @@ bool clientwin_update2(ClientWin *cw);
 bool clientwin_update3(ClientWin *cw);
 int clientwin_check_group_leader_func(dlist *l, void *data);
 void clientwin_render(ClientWin *);
+void clientwin_fade_minimized(ClientWin *, float);
 void clientwin_schedule_repair(ClientWin *cw, XRectangle *area);
 void clientwin_repair(ClientWin *cw);
 void clientwin_tooltip(ClientWin *cw);

@@ -998,7 +998,10 @@ static void paint_clients(MainWin *mw, dlist *clients, float multiplier, float t
 		clientwin_update2(cw);
 		if (mw->animation_buffer) {
 			bool limited = clips && clip_visible(mw, iter, clips);
-			clientwin_render(cw);
+			if (!mw->exit_layer && cw->zombie && cw->paneltype == WINTYPE_WINDOW)
+				clientwin_fade_minimized(cw, timeslice);
+			else
+				clientwin_render(cw);
 			if (limited) {
 				++clipped;
 				XFixesSetPictureClipRegion(display, mw->animation_buffer, 0, 0, None);
@@ -1694,6 +1697,53 @@ transportPanelToActiveMonitor(ClientWin *cw)
 #endif /* CFG_XINERAMA */
 }
 
+// Captions are in screen pixels while the layout uses unscaled window
+// coordinates. Separate vertically adjacent tiles before the first frame.
+static void reserve_captions(MainWin *mw, int width, int height, int origin)
+{
+	if (!mw->clientondesktop || !mw->label_font || !mw->ps->o.tooltip_show ||
+			mw->ps->o.mode != PROGMODE_EXPOSE || !mw->ps->o.pseudoTrans) return;
+	int gap = mw->label_font->ascent + mw->label_font->descent + 5 +
+			MAX(0, mw->ps->o.tooltip_offsetY) + 10;
+	dlist *rows = dlist_first(dlist_dup(mw->clientondesktop));
+	dlist_sort(rows, sort_cw_by_row, NULL);
+	int *top = calloc(dlist_len(rows), sizeof(*top));
+	if (!top) { dlist_free(rows); return; }
+	float scale = mw->multiplier;
+	for (int pass = 0; pass < 12 && scale > 0; ++pass) {
+		int bottom = 0, i = 0;
+		foreach_dlist (rows) {
+			ClientWin *cw = iter->data;
+			top[i] = (int)(cw->y * scale);
+			int j = 0;
+			for (dlist *p = rows; p != iter; p = p->next, ++j) {
+				ClientWin *above = p->data;
+				if (above->x >= cw->x + (int)cw->src.width ||
+						cw->x >= above->x + (int)above->src.width) continue;
+				int next = top[j] + (int)(above->src.height * scale) + gap;
+				top[i] = MAX(top[i], next);
+			}
+			int edge = top[i] + (int)(cw->src.height * scale) + gap;
+			bottom = MAX(bottom, edge);
+			++i;
+		}
+		if (bottom <= height - 8) {
+			i = 0;
+			foreach_dlist (rows) {
+				ClientWin *cw = iter->data;
+				cw->y = (int)lround(top[i++] / scale);
+			}
+			mw->xoff += (int)(width * (mw->multiplier - scale) / 2);
+			mw->yoff = origin + (height - bottom)/2;
+			mw->multiplier = scale;
+			break;
+		}
+		scale *= (height - 10.0f) / bottom;
+	}
+	free(top);
+	dlist_free(rows);
+}
+
 static void
 init_multiplier(MainWin *mw, unsigned int newwidth, unsigned int newheight,
 		bool upscaleWindows, int gap)
@@ -1720,6 +1770,7 @@ init_multiplier(MainWin *mw, unsigned int newwidth, unsigned int newheight,
 	mw->multiplier = multiplier;
 	mw->xoff = xoff + x1;
 	mw->yoff = yoff + y1;
+	if (gap == 2) reserve_captions(mw, newwidth - x1 - x2, mw->height - y1 - y2, y1);
 }
 
 static void

@@ -394,9 +394,11 @@ clientwin_update3(ClientWin *cw) {
 
 	else if (!cw->shadow && cw->paneltype == WINTYPE_WINDOW) {
 		Display *d = ps->dpy;
-		Window owner = XGetSelectionOwner(d, XInternAtom(d, "_DEQ_SKIPPY_BUTTON_V1", False));
+		const char *owners[] = {"_DEQ_SKIPPY_BUTTON_V1", "_DEQ_SKIPPY_FRAME_CACHE_V1"};
 		Atom cache = XInternAtom(d, "_DEQ_MINIMIZED_FRAMES", True);
-		if (owner && cache) {
+		for (int k = 0; cache && !cw->shadow && k < 2; ++k) {
+			Window owner = XGetSelectionOwner(d, XInternAtom(d, owners[k], False));
+			if (!owner) continue;
 			winprop_t list = wid_get_prop(ps, owner, cache, 512, XA_CARDINAL, 32);
 			for (unsigned long i = 0; i+1 < list.nitems; i += 2) {
 				if (list.data32[i] != cw->src.window) continue;
@@ -406,7 +408,9 @@ clientwin_update3(ClientWin *cw) {
 				unsigned w, h, b, depth;
 				if (XGetGeometry(d, saved, &root, &x, &y, &w, &h, &b, &depth) &&
 						w == wattr.width && h == wattr.height && depth == wattr.depth) {
-					cw->shadow = XRenderCreatePicture(d, saved, cw->src.format, 0, NULL);
+					if (getenv("SKIPPY_TIMING"))
+							fprintf(stderr, "minimized cache hit %lx %s\n", cw->wid_client, owners[k]);
+						cw->shadow = XRenderCreatePicture(d, saved, cw->src.format, 0, NULL);
 					XRenderSetPictureFilter(d, cw->shadow, FilterBest, NULL, 0);
 				}
 				break;
@@ -928,6 +932,38 @@ tint:
 	XClearArea(mw->ps->dpy, cw->mini.window, s_x, s_y, s_w, s_h, False);
 }
 
+// A minimized window has no visible starting rectangle. Composite its
+// final tile once, including the badge, and fade the entire tile together.
+void
+clientwin_fade_minimized(ClientWin *cw, float progress)
+{
+	MainWin *mw = cw->mainwin;
+	Display *d = mw->ps->dpy;
+	int w = cw->mini.width, h = cw->mini.height;
+	if (!cw->mode || !cw->destination || w <= 0 || h <= 0 || progress <= 0.12f) return;
+	if (!cw->minimized_ready) {
+		if (cw->shadow && (cw->mode == CLIDISP_ZOMBIE || cw->mode == CLIDISP_ZOMBIE_ICON)) {
+			XTransform scale = {0};
+			scale.matrix[0][0] = scale.matrix[1][1] = XDoubleToFixed(1.0 / cw->factor);
+			scale.matrix[2][2] = XDoubleToFixed(1.0);
+			XRenderSetPictureTransform(d, cw->shadow, &scale);
+			XRenderComposite(d, PictOpSrc, cw->shadow, None, cw->destination,
+					0, 0, 0, 0, 0, 0, w, h);
+		}
+		paint_minimized(cw, cw->destination, 0, 0);
+		cw->minimized_ready = true;
+	}
+	float alpha = MIN(1.0f, (progress - 0.12f) / 0.78f);
+	Picture mask = None;
+	if (alpha < 1.0f) {
+		XRenderColor color = {0, 0, 0, (unsigned short)(65535 * alpha)};
+		mask = XRenderCreateSolidFill(d, &color);
+	}
+	XRenderComposite(d, PictOpOver, cw->destination, mask, mw->animation_buffer,
+			0, 0, 0, 0, cw->mini.x, cw->mini.y, w, h);
+	if (mask) XRenderFreePicture(d, mask);
+}
+
 void
 clientwin_render(ClientWin *cw) {
 	clientwin_repaint(cw, NULL);
@@ -1035,6 +1071,7 @@ void clientwin_round_corners(ClientWin *cw) {
 
 void clientwin_prepmove(ClientWin *cw)
 {
+	cw->minimized_ready = false;
 	int width = MAX(cw->src.width, cw->src.width * cw->mainwin->multiplier);
 	int height = MAX(cw->src.height, cw->src.height * cw->mainwin->multiplier);
 
@@ -1083,6 +1120,10 @@ clientwin_move(ClientWin *cw, float f, int x, int y, float timeslice)
 		return;
 	}
 
+	if (mw->animation_buffer && !mw->exit_layer && cw->zombie && cw->paneltype == WINTYPE_WINDOW) {
+		f = mw->multiplier;
+		timeslice = 1.0f;
+	}
 	float px = cw->src.x + (cw->x - cw->src.x + x) * timeslice;
 	float py = cw->src.y + (cw->y - cw->src.y + y) * timeslice;
 	if (mw->animation_buffer && cw->paneltype == WINTYPE_WINDOW) {

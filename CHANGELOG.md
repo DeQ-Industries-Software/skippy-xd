@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.5 · Minimized previews and older CPUs
+
+- The launcher starts the in-memory X11 snapshot cache even without a mouse shortcut. The overview checks both the listener and the independent cache for the last visible image.
+- Minimized windows fade into their final tiles without flashing at full size. The overview reserves space below each preview for its caption.
+- The CachyOS package targets baseline x86-64, including the startup objects used at link time. This fixes the unintended x86-64-v3 requirement of the 1.1.4 binary.
+
+## 1.1.5 · Miniaturas de ventanas minimizadas y procesadores antiguos
+
+- El lanzador inicia la caché en memoria de X11 incluso sin atajo de ratón. El mosaico busca la última imagen visible tanto en el proceso del ratón como en la caché independiente.
+- Las ventanas minimizadas aparecen con un fundido en su posición final sin mostrarse antes a tamaño completo. El mosaico reserva espacio bajo las miniaturas para los títulos.
+- El paquete de CachyOS usa x86-64 básico también en los objetos de arranque del enlazador. Se corrige el requisito involuntario de x86-64-v3 del binario 1.1.4.
+
 ## 1.1.4 · Faster overview and lightweight cube
 
 - Open the overview with fewer X11 requests and fewer full-size image copies. Window labels share a font.

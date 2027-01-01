@@ -1,12 +1,16 @@
-# Skippy-XD · DeQ Industries · v1.1.4
+# Skippy-XD · DeQ Industries · v1.1.5
 
-[English](README.md) · [Descargas](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4) · [Cambios](CHANGELOG.md) · [Licencia](COPYING)
+[English](README.md) · [Descargas](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.5) · [Cambios](CHANGELOG.md) · [Licencia](COPYING)
 
 Abre un mosaico de ventanas con el atajo de teclado o el botón del ratón que elijas. Selecciona una ventana o vuelve a la anterior con **Esc**, un clic en el fondo o el mismo atajo. Mantén pulsado el botón y mueve el ratón para cambiar de escritorio con una animación.
 
 **Plank es compatible de serie.** Déjalo como está. El lanzador excluye el dock del mosaico para evitar la barra negra.
 
 Para equipos antiguos, prueba **Escritorios → Cubo ligero**. Mantiene el giro y simplifica la perspectiva. Si todavía hay tirones, prueba **Deslizamiento**. El triple búfer usa la opción que antes se llamaba doble búfer y conserva tu elección.
+
+**Qué cambia en la 1.1.5.** Las ventanas minimizadas aparecen con un fundido directamente en su hueco. Skippy reserva espacio bajo cada miniatura para el título. Si falta espacio, puede colocar el texto dentro para evitar que tape otra ventana.
+
+**Para ver las capturas con teclado**, abre el mosaico con `skippy-xd-deq` o `./iniciar`. El lanzador inicia la caché aunque no hayas asignado un botón. Con el compositor activo, abre una ventana, minimízala y vuelve a abrir el mosaico. Si ya estaba minimizada al iniciar la caché, restáurala y minimízala una vez. Para capturar desde el inicio de sesión activa **Inicio**. Las imágenes permanecen en memoria hasta que se descartan o cierras sesión.
 
 ## Antes de empezar
 
@@ -16,11 +20,11 @@ Elige una sola vía de instalación. Si prefieres compilar desde GitHub, pasa di
 
 ## CachyOS · x86_64
 
-Descarga `skippy-xd-deq-1.1.4-1-x86_64.pkg.tar.zst` y `SHA256SUMS.release` de [la versión 1.1.4](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4). Abre una terminal en esa carpeta. Ejecuta cada línea por separado y detente si falla la comprobación.
+Descarga `skippy-xd-deq-1.1.5-1-x86_64.pkg.tar.zst` y `SHA256SUMS.release` de [la versión 1.1.5](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.5). Abre una terminal en esa carpeta. Ejecuta cada línea por separado y detente si falla la comprobación.
 
 ```bash
-grep '  skippy-xd-deq-1.1.4-1-x86_64.pkg.tar.zst$' SHA256SUMS.release | sha256sum -c -
-sudo pacman -U ./skippy-xd-deq-1.1.4-1-x86_64.pkg.tar.zst
+grep '  skippy-xd-deq-1.1.5-1-x86_64.pkg.tar.zst$' SHA256SUMS.release | sha256sum -c -
+sudo pacman -U ./skippy-xd-deq-1.1.5-1-x86_64.pkg.tar.zst
 skippy-xd-deq-settings
 ```
 
@@ -33,13 +37,13 @@ grep '  PKGBUILD$' SHA256SUMS.release | sha256sum -c - && makepkg -si
 
 ## Ubuntu o Xubuntu 24.04 de 64 bits · Instalación sin compilar
 
-Ejecuta `dpkg --print-architecture`. Si devuelve `amd64`, descarga `skippy-xd-deq_1.1.4_amd64.deb` y `SHA256SUMS.release` desde [la versión 1.1.4](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4). Abre la carpeta donde están los dos archivos, pulsa el botón derecho y elige **Abrir en una terminal**.
+Ejecuta `dpkg --print-architecture`. Si devuelve `amd64`, descarga `skippy-xd-deq_1.1.5_amd64.deb` y `SHA256SUMS.release` desde [la versión 1.1.5](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.5). Abre la carpeta donde están los dos archivos, pulsa el botón derecho y elige **Abrir en una terminal**.
 
 Ejecuta estas líneas de una en una. Si falla la comprobación, detente y vuelve a descargar los archivos.
 
 ```bash
-grep '  skippy-xd-deq_1.1.4_amd64.deb$' SHA256SUMS.release | sha256sum -c -
-sudo apt install ./skippy-xd-deq_1.1.4_amd64.deb
+grep '  skippy-xd-deq_1.1.5_amd64.deb$' SHA256SUMS.release | sha256sum -c -
+sudo apt install ./skippy-xd-deq_1.1.5_amd64.deb
 skippy-xd-deq-settings
 ```
 
@@ -68,8 +72,8 @@ Abre un par de ventanas para probar el mosaico. En la misma terminal ejecuta las
 
 ```bash
 mkdir -p ~/.local/opt
-git clone --branch v1.1.4 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.4
-cd ~/.local/opt/skippy-v1.1.4
+git clone --branch v1.1.5 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.5
+cd ~/.local/opt/skippy-v1.1.5
 sha256sum --quiet -c SHA256SUMS
 ./compilar
 ./instalar-menu
@@ -85,13 +89,21 @@ Conserva la carpeta de instalación. El menú y los atajos apuntan a ella. Para 
 Guarda el archivo de fuentes y su fichero `.sha256` de la misma versión. Una vez instaladas las herramientas del paso 1 puedes compilar sin conexión. Abre una terminal en la carpeta de las descargas y ejecuta estas líneas. Continúa solo si la primera comprobación es correcta.
 
 ```bash
-sha256sum -c skippy-deq-v1.1.4.tar.gz.sha256
+sha256sum -c skippy-deq-v1.1.5.tar.gz.sha256
 mkdir -p ~/.local/opt
-tar -xzf skippy-deq-v1.1.4.tar.gz -C ~/.local/opt
-cd ~/.local/opt/skippy-deq-v1.1.4
+tar -xzf skippy-deq-v1.1.5.tar.gz -C ~/.local/opt
+cd ~/.local/opt/skippy-deq-v1.1.5
 ./compilar
 ./instalar-menu
 ./iniciar
+```
+
+### Compilar para un procesador antiguo
+
+Para el uso local, compila en el equipo de destino con los pasos 1 y 2. Para distribuir un paquete genérico, usa un entorno de compilación de Arch x86-64 básico con los objetos de inicio de glibc genéricos. En CachyOS, cambiar solo `-march` puede dejar requisitos v3 en el ejecutable. Tras compilar, revisa el resultado con el comando siguiente. Si la línea de requisitos indica v2, v3 o v4, ese binario no sirve para un Core 2 Duo. Comprueba también las bibliotecas y prueba el paquete en el equipo de destino.
+
+```bash
+LC_ALL=C readelf -n build/skippy-xd | grep "ISA needed"
 ```
 
 ## 3. Elegir los atajos y el inicio automático
@@ -124,6 +136,6 @@ El botón y el inicio se guardan en `~/.config/autostart/skippy-deq.desktop`. Si
 - Si falta una biblioteca, repite el paso 1 y ejecuta `./compilar`.
 - Si no aparece el mosaico, comprueba que la sesión es X11 y ejecuta `./iniciar` en Terminal para leer el error.
 - Si no cambia el escritorio, comprueba el compositor, el número de escritorios, la asignación del ratón y el interruptor de **Escritorios**.
-- Si ves las preferencias antiguas, abre `./ajustes` en la nueva carpeta o `skippy-xd-deq-settings` si usas el paquete. Comprueba que el título indica v1.1.4.
+- Si ves las preferencias antiguas, abre `./ajustes` en la nueva carpeta o `skippy-xd-deq-settings` si usas el paquete. Comprueba que el título indica v1.1.5.
 
 Basado en [skippy-xd de felixfung](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). Se conservan los avisos originales y la [licencia GPL](COPYING). El archivo `version.txt` identifica la versión original.

@@ -1,6 +1,6 @@
-# Skippy-XD · DeQ Industries · v1.1.4
+# Skippy-XD · DeQ Industries · v1.1.5
 
-[**Leer en castellano**](README.es.md) · [Download v1.1.4](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4)
+[**Leer en castellano**](README.es.md) · [Download v1.1.5](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.5)
 
 See all your windows at a glance on Linux with X11. Open the overview with **a keyboard shortcut of your choice or even a mouse button**. Select a window to switch to it, or return to your original window by pressing **Esc**, clicking the background or using the same shortcut again.
 
@@ -13,6 +13,10 @@ DeQuevedo’s edition adds a smooth return animation, a rounded selection border
 [Changelog](CHANGELOG.md) · [Downloads](https://github.com/DeQ-Industries-Software/skippy-xd/releases) · [License](COPYING)
 
 On older machines try **Workspaces → Lightweight cube**. It keeps the rotation but simplifies perspective. If motion is still uneven, try **Slide**. Triple buffering uses the previous double buffering setting and preserves your choice.
+
+**New in 1.1.5.** Minimized previews fade into their final positions without flashing at desktop size. Skippy reserves space below each preview for its label.
+
+**Keyboard-only setup.** Launch the overview once with `skippy-xd-deq` or `./iniciar`. This starts the cache even when no mouse button is assigned. With compositing enabled, open a window, minimize it and open the overview again. Restore and minimize any window that was already hidden when the cache started. Enable **Startup** to collect previews from login.
 
 ## Switch workspaces with the mouse
 
@@ -32,17 +36,17 @@ The snapshot cache survives a restart of the mouse listener within the same X11 
 
 If the window was already minimized when Skippy started, restore it once and minimize it again. When no image is available, Skippy shows the window title and an application icon or a small window symbol on a solid background.
 
-Labels stay above the previews. If a label would overlap a neighboring preview, Skippy moves it inside its own window near the bottom edge.
+If space is still too tight, a label can move inside its own preview to avoid covering another window.
 
 Use an X11 compositor for snapshots and workspace transitions. In XFCE, enable **Window Manager Tweaks → Compositor → Enable display compositing** and configure at least two workspaces under **Settings → Workspaces**.
 
 ## CachyOS · x86_64
 
-Download `skippy-xd-deq-1.1.4-1-x86_64.pkg.tar.zst` and `SHA256SUMS.release` from [v1.1.4](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4). Open a terminal in that folder. Run each line separately and stop if verification fails.
+Download `skippy-xd-deq-1.1.5-1-x86_64.pkg.tar.zst` and `SHA256SUMS.release` from [v1.1.5](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.5). Open a terminal in that folder. Run each line separately and stop if verification fails.
 
 ```bash
-grep '  skippy-xd-deq-1.1.4-1-x86_64.pkg.tar.zst$' SHA256SUMS.release | sha256sum -c -
-sudo pacman -U ./skippy-xd-deq-1.1.4-1-x86_64.pkg.tar.zst
+grep '  skippy-xd-deq-1.1.5-1-x86_64.pkg.tar.zst$' SHA256SUMS.release | sha256sum -c -
+sudo pacman -U ./skippy-xd-deq-1.1.5-1-x86_64.pkg.tar.zst
 skippy-xd-deq-settings
 ```
 
@@ -55,12 +59,12 @@ grep '  PKGBUILD$' SHA256SUMS.release | sha256sum -c - && makepkg -si
 
 ## Ubuntu 24.04 or Xubuntu 24.04 on amd64 · Install without compiling
 
-Download `skippy-xd-deq_1.1.4_amd64.deb` and `SHA256SUMS.release` from [Releases](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4). Open a terminal in the download folder. Run each line separately and stop if a check fails.
+Download `skippy-xd-deq_1.1.5_amd64.deb` and `SHA256SUMS.release` from [Releases](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.5). Open a terminal in the download folder. Run each line separately and stop if a check fails.
 
 ```bash
 dpkg --print-architecture
-grep '  skippy-xd-deq_1.1.4_amd64.deb$' SHA256SUMS.release | sha256sum -c -
-sudo apt install ./skippy-xd-deq_1.1.4_amd64.deb
+grep '  skippy-xd-deq_1.1.5_amd64.deb$' SHA256SUMS.release | sha256sum -c -
+sudo apt install ./skippy-xd-deq_1.1.5_amd64.deb
 skippy-xd-deq-settings
 ```
 
@@ -83,14 +87,14 @@ sudo apt-get install -y git build-essential meson ninja-build pkg-config util-li
 sudo pacman -S --needed git base-devel meson ninja pkgconf util-linux libx11 libxcb libxcursor libxcomposite libxdamage libxext libxfixes libxft libxinerama libxrender libxpresent libxrandr xorg-xrandr libjpeg-turbo libpng giflib zlib python-gobject gtk3 xfconf
 ```
 
-## 2. Build v1.1.4 on a new machine
+## 2. Build v1.1.5 on a new machine
 
 Open a terminal in your desktop session and run these commands as a regular user. Choose a fresh installation directory.
 
 ```bash
 mkdir -p ~/.local/opt
-git clone --branch v1.1.4 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.4
-cd ~/.local/opt/skippy-v1.1.4
+git clone --branch v1.1.5 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.5
+cd ~/.local/opt/skippy-v1.1.5
 sha256sum --quiet -c SHA256SUMS
 ./compilar
 ./instalar-menu
@@ -101,19 +105,27 @@ A successful checksum check is silent. If the folder already exists, use a fresh
 
 ### Rebuild offline
 
-Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
+Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.5) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
 
 ```bash
-sha256sum -c skippy-deq-v1.1.4.tar.gz.sha256
+sha256sum -c skippy-deq-v1.1.5.tar.gz.sha256
 mkdir -p ~/.local/opt
-tar -xzf skippy-deq-v1.1.4.tar.gz -C ~/.local/opt
-cd ~/.local/opt/skippy-deq-v1.1.4
+tar -xzf skippy-deq-v1.1.5.tar.gz -C ~/.local/opt
+cd ~/.local/opt/skippy-deq-v1.1.5
 ./compilar
 ./instalar-menu
 ./iniciar
 ```
 
 The build creates `build/skippy-xd`. Always launch it through `./iniciar` to load your profile and enable the shortcut toggle. Nothing needs to be installed in `/usr`. If you change CPUs or distributions, rebuild from a fresh copy of the source. Leave the old `build` directory behind.
+
+### Building for older processors
+
+For local use, follow steps 1 and 2 on the target computer. For distribution, use a baseline x86-64 Arch build environment with generic glibc startup objects. On CachyOS, changing `-march` alone can leave a v3 requirement in the executable. After compiling, use the following check. If the required ISA includes v2, v3 or v4, the binary will not run on a Core 2 Duo. Check the libraries and test on the target computer as well.
+
+```bash
+LC_ALL=C readelf -n build/skippy-xd | grep "ISA needed"
+```
 
 ## 3. Shortcuts and startup
 
@@ -182,7 +194,7 @@ Skippy uses XPresent when available. Run `SKIPPY_TIMING=1 ./iniciar 2>timing.log
 - **No overview**. Run `echo "$XDG_SESSION_TYPE"` and check for `x11`. From the source folder run `./iniciar` in Terminal to see errors.
 - **No workspace motion**. Check compositing, the number of workspaces, the assigned button and the **Workspaces** switch. Save changes. A keyboard shortcut opens the overview only.
 - **Missing dependency**. Rerun the dependency block for your distribution and run `./compilar` again.
-- **Wrong settings panel**. Launch `./ajustes` from the directory you just built or `skippy-xd-deq-settings` for the package. Check for v1.1.4 in its title.
+- **Wrong settings panel**. Launch `./ajustes` from the directory you just built or `skippy-xd-deq-settings` for the package. Check for v1.1.5 in its title.
 
 ## Layout benchmark
 
@@ -190,6 +202,6 @@ Run `./bench/run` from the project directory on Linux with GCC and the build dep
 
 ## Credits and license
 
-Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.4. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
+Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.5. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
 
 Changes cover rendering, timing, focus management, thumbnails, labels, selection, filtering and startup. The source archive builds with Meson and contains no binaries or third-party packaging recipes.

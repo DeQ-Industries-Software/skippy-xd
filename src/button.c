@@ -245,7 +245,12 @@ int skippy_session(int argc, char **argv) {
     Atom activate = XInternAtom(d, "_DEQ_SKIPPY_SHOW_V1", False);
     if (!strcmp(argv[1], "--session-activate")) {
         Window target = XGetSelectionOwner(d,owner);
-        if (!target) return 1;
+        if (!target) {
+            // Keyboard-only launches need snapshots too. Start before
+            // iniciar opens its lock so the keeper cannot inherit it.
+            if (!XGetSelectionOwner(d,keeper)) launch_keeper(d,binary);
+            return 1;
+        }
         XEvent msg = {0};
         msg.xclient.type = ClientMessage;
         msg.xclient.window = target;

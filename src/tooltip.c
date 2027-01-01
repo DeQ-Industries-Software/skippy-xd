@@ -248,6 +248,9 @@ tooltip_move(Tooltip *tt, ClientWin *cw) {
 			}
 		}
 	}
+	if (getenv("SKIPPY_TIMING") && cw->mapped)
+		fprintf(stderr, "caption %lx bottom=%d top=%d\n", cw->wid_client,
+				cw->mini.y + (int)cw->mini.height, y);
 	XMoveWindow(tt->mainwin->ps->dpy, tt->window, x, y);
 }
 
