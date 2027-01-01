@@ -9,12 +9,29 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update
-          sudo apt-get install -y git build-essential meson ninja-build pkg-config util-linux libx11-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxft-dev libxinerama-dev libxrender-dev libxpresent-dev libxrandr-dev x11-xserver-utils libjpeg-dev libpng-dev libgif-dev zlib1g-dev python3-gi gir1.2-gtk-3.0
+          sudo apt-get install -y git build-essential meson ninja-build pkg-config util-linux libx11-dev libx11-xcb-dev libxcb1-dev libxcursor-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxft-dev libxinerama-dev libxrender-dev libxpresent-dev libxrandr-dev x11-xserver-utils libjpeg-dev libpng-dev libgif-dev zlib1g-dev python3-gi gir1.2-gtk-3.0 xfconf desktop-file-utils xvfb xauth
       - run: |
           sha256sum -c SHA256SUMS
           ./compilar
+          python3 tests/translations.py
           bash -n instalar-menu
           python3 -m py_compile ajustes atajos.py idiomas.py
           export XDG_CONFIG_HOME="$(mktemp -d)"
           ./ajustes --restaurar
           cmp rapido-config/skippy-xd/skippy-xd.rc "$XDG_CONFIG_HOME/skippy-deq/skippy-xd/skippy-xd.rc"
+      - name: Build and verify the Ubuntu package
+        run: |
+          ./packaging/ubuntu
+          sudo apt-get install -y ./skippy-xd-deq_1.1.3_amd64.deb
+          export XDG_CONFIG_HOME="$(mktemp -d)"
+          LANGUAGE=en skippy-xd-deq-settings --restaurar | grep 'Default profile'
+          LANGUAGE=es skippy-xd-deq-settings --restaurar | grep 'Perfil original'
+          test -x /usr/lib/skippy-xd-deq/build/skippy-xd
+          for lang in en es; do
+            LANGUAGE="$lang" xvfb-run -a /usr/bin/python3 tests/settings.py
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-24.04-amd64
+          path: skippy-xd-deq_1.1.3_amd64.deb
+          if-no-files-found: error

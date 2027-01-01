@@ -798,6 +798,18 @@ activate_via_fifo(session_t *ps, const char *pipePath) {
 }
 
 static long launch_us;
+static bool preparing_click;
+static long click_ready_us;
+// Never map or raise anything until the mouse listener confirms the click.
+static void check_click(bool wait) {
+    if (!preparing_click) return;
+    struct pollfd fd = { .fd=7, .events=POLLIN };
+    if (!wait && poll(&fd,1,0)==0) return;
+    char decision;
+    if (read(7,&decision,1)!=1 || decision!='y') _exit(0);
+    close(7);
+    preparing_click=false;
+}
 static long frame_us(void)
 {
 	struct timespec ts;
@@ -1137,6 +1149,12 @@ anime(
 						PropModeReplace, (unsigned char *)&value, 1);
 			}
 			XSetWindowBackgroundPixmap(display, mw->window, mw->frame_pixmap);
+            if (preparing_click) {
+                // Submit the offscreen frame while held. Never map before release.
+                XFlush(display);
+                check_click(true);
+                click_ready_us = frame_us();
+            }
 			mainwin_map(mw);
 			XSetWindowBackgroundPixmap(display, mw->window, mw->bg_pixmap);
 		}
@@ -1516,7 +1534,7 @@ init_focus(MainWin *mw, enum layoutmode layout, Window leader) {
 	if (first) {
 		mw->client_to_focus = first->data;
 		mw->client_to_focus->focused = 1;
-		if (iter && !mw->mapped &&
+		if (!preparing_click && iter && !mw->mapped &&
 				(ps->o.switchCycleDuringWait || ps->o.switchWaitDuration == 0)) {
 			Window wid = mw->client_to_focus->wid_client;
 			XRaiseWindow(ps->dpy, wid);
@@ -1911,6 +1929,7 @@ desktopwin_map(ClientWin *cw)
 static void
 skippy_activate(MainWin *mw, enum layoutmode layout, Window leader)
 {
+	check_click(false);
 	mainwin_update(mw);
 
 	mw->client_to_focus = NULL;
@@ -1918,6 +1937,7 @@ skippy_activate(MainWin *mw, enum layoutmode layout, Window leader)
 	count_and_filter_clients(mw);
 	foreach_dlist(mw->clients) {
 		ClientWin *cw = iter->data;
+		check_click(false);
 		clientwin_update3(cw);
 		// clientwin_validate_panel already classified every client.
 		if (cw->paneltype == WINTYPE_PANEL || cw->paneltype == WINTYPE_DESKTOP)
@@ -2039,6 +2059,9 @@ mainloop(session_t *ps, bool activate_on_start) {
 
 			ps->mainwin->exit_selected = false;
 			skippy_activate(ps->mainwin, layout, original ? original : wm_get_focused(ps));
+			if (layout != LAYOUTMODE_EXPOSE || !ps->o.pseudoTrans ||
+                    ps->o.mode != PROGMODE_EXPOSE || ps->o.animationDuration <= 0)
+                check_click(true);
 			last_rendered = time_in_millis();
 			mw = ps->mainwin;
 			pending_damage = false;
@@ -2301,6 +2324,11 @@ mainloop(session_t *ps, bool activate_on_start) {
 
 				anime(ps->mainwin, ps->mainwin->clients,
 					(layout == LAYOUTMODE_EXPOSE ? motion_us / 1000.0f : (float)timeslice) / ps->o.animationDuration);
+				if (click_ready_us) {
+                    now = animation_epoch = click_ready_us;
+                    first_animated = time_in_millis();
+                    click_ready_us = 0;
+                }
 				// Bound X11 backlog and schedule against the original timeline.
 				if (!mw->presented) XSync(ps->dpy, False);
 				last_rendered = time_in_millis();
@@ -2311,6 +2339,7 @@ mainloop(session_t *ps, bool activate_on_start) {
 					fprintf(stderr, "frame %ld us, X11 %ld us\n", now - animation_epoch, frame_us() - now);
 			}
 			else if (timeslice >= stabletime) {
+                check_click(true);
 				if (!mw->mapped)
 					mainwin_map(mw);
 
@@ -3720,10 +3749,12 @@ load_config_file(session_t *ps)
 int skippy_session(int argc, char **argv);
 int main(int argc, char *argv[]) {
     if (argc > 1 && (!strcmp(argv[1], "--session") || !strcmp(argv[1], "--session-activate") ||
-                     !strcmp(argv[1], "--session-stop"))) {
+                     !strcmp(argv[1], "--session-stop") || !strcmp(argv[1], "--frame-cache"))) {
         return skippy_session(argc, argv);
     }
 	launch_us = frame_us();
+    preparing_click = getenv("SKIPPY_PREPARE_FD7") != NULL;
+    check_click(false);
 	session_t *ps = NULL;
 	int ret = RET_SUCCESS;
 	Display *dpy = NULL;
@@ -3846,7 +3877,8 @@ int main(int argc, char *argv[]) {
 	}
 
 	// Main branch
-	MainWin *mw = mainwin_create(ps);
+	check_click(false);
+    MainWin *mw = mainwin_create(ps);
 	if (!mw) {
 		printfef(true, "(): FATAL: Couldn't create main window.");
 		ret = 1;

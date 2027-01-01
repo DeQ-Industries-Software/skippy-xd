@@ -18,6 +18,7 @@
  */
 
 #include "skippy.h"
+#include <strings.h>
 #include <locale.h>
 
 #define INTERSECTS(x1, y1, w1, h1, x2, y2, w2, h2) \
@@ -463,8 +464,10 @@ prepare_minimized_label(MainWin *mw)
 	mw->minimized_width = -1;
 	Display *d = mw->ps->dpy;
 	const char *lang = getenv("LANGUAGE");
-	if (!lang || !*lang) lang = setlocale(LC_MESSAGES, NULL);
-	const FcChar8 *text = (const FcChar8 *)(lang && !strncmp(lang, "es", 2)
+	if (!lang || !*lang) lang = getenv("LC_ALL");
+	if (!lang || !*lang) lang = getenv("LC_MESSAGES");
+	if (!lang || !*lang) lang = getenv("LANG");
+	const FcChar8 *text = (const FcChar8 *)(lang && !strncasecmp(lang, "es", 2) && (!lang[2] || strchr("_:.-", lang[2]))
 			? "Minimizado" : "Minimized");
 	int len = strlen((const char *)text);
 	XftFont *font = XftFontOpenName(d, DefaultScreen(d), "sans:bold:pixelsize=14");

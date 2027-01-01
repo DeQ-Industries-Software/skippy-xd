@@ -65,6 +65,10 @@ executable(
   dependencies: [
     m_dep,
     x11_dep,
+    dependency('x11-xcb'),
+    dependency('xcb'),
+    dependency('xcursor'),
+    dependency('threads'),
     xcomposite_dep,
     xdamage_dep,
     xext_dep,

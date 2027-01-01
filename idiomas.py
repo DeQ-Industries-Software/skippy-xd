@@ -56,6 +56,7 @@ Restaurar valores originales|Restore defaults
 Probar|Preview
 Abrir el mosaico sin guardar. Esc para salir.|Open the overview without saving. Press Esc to exit.
 Guardar|Save
+Perfil original restaurado en|Default profile restored in
 Perfil ilegible|Unreadable profile
 Se muestra el perfil original. El perfil personal no se ha modificado.|Showing the default profile. Your personal profile is unchanged.
 Sin guardar|Unsaved
@@ -65,7 +66,7 @@ Cancelar|Cancel
 Cerrar|Close
 ¿Descartar los cambios sin guardar?|Discard unsaved changes?
 Descartar|Discard
-¿Restaurar el perfil original? Los atajos se conservarán sin cambios.|Restore the Default profile? Shortcuts will stay unchanged.
+¿Restaurar el perfil original? Los atajos se conservarán sin cambios.|Restore the default profile? Shortcuts will stay unchanged.
 No se pudo completar la prueba. Comprueba la instalación de Skippy-XD.|Preview failed. Check your Skippy-XD installation.
 No se pudo consultar o modificar el atajo de XFCE.|Could not read or change the XFCE shortcut.
 Capturar atajo|Capture shortcut
@@ -93,7 +94,27 @@ Asignar|Assign
 XFCE ya tiene asignado ese atajo. Elige otro.|XFCE already uses that shortcut. Choose another.
 El atajo ha cambiado. Vuelve a intentarlo.|The shortcut has changed. Try again.
 Ya existe una entrada de inicio diferente.|A different startup entry already exists.
-No se pudo reservar el botón. Pausa el otro programa del ratón o elige otro botón.|Could not reserve the button. Pause your other mouse utility or choose another button.""".splitlines())
+No se pudo reservar el botón. Pausa el otro programa del ratón o elige otro botón.|Could not reserve the button. Pause your other mouse utility or choose another button.
+Escritorios|Workspaces
+Cambiar de escritorio con el ratón|Switch workspaces with the mouse
+Velocidad de la animación (%)|Animation speed (%)
+Orientación|Orientation
+Automática|Automatic
+Horizontal|Horizontal
+Vertical|Vertical
+Doble búfer para el cubo|Double buffering for the cube
+Animación|Animation
+Deslizamiento|Slide
+Cortinilla|Cover
+Cubo|Cube
+Doble rebote al llegar al borde|Bounce twice at the edge
+Indicador|Indicator
+Centro de la pantalla|Center of screen
+Puntero del ratón|Mouse pointer
+Oculto|Hidden
+Tamaño del indicador (%)|Indicator size (%)
+Mantén pulsado el botón que elegiste en Atajos y mueve el ratón en la dirección de los escritorios. Un clic breve abre la vista de ventanas.|Hold the button you chose in Shortcuts and move the mouse along the workspace axis. A short click opens the window overview.
+Los cambios se aplican al guardar. Al 100 %, la animación dura 555 ms.|Changes take effect when saved. At 100%, the animation lasts 555 ms.""".splitlines())
 
 def tr(s):
     return s if spanish else EN.get(s,s)

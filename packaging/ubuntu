@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+version=1.1.3
+name=skippy-xd-deq
+arch=$(dpkg --print-architecture)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+pkg="$tmp/pkg"
+dest="$pkg/usr/lib/$name"
+install -Dm755 build/skippy-xd "$dest/build/skippy-xd"
+install -m755 ajustes iniciar "$dest/"
+install -m644 atajos.py idiomas.py "$dest/"
+install -Dm644 rapido-config/skippy-xd/skippy-xd.rc "$dest/rapido-config/skippy-xd/skippy-xd.rc"
+install -d "$pkg/usr/bin" "$pkg/DEBIAN" "$tmp/debian" "$pkg/usr/share/doc/$name"
+ln -s "../lib/$name/iniciar" "$pkg/usr/bin/$name"
+ln -s "../lib/$name/ajustes" "$pkg/usr/bin/$name-settings"
+XDG_DATA_HOME="$pkg/usr/share" ./instalar-menu
+entry="$pkg/usr/share/applications/skippy-deq-settings.desktop"
+sed -i 's/^Exec=.*/Exec=skippy-xd-deq-settings/' "$entry"
+desktop-file-validate "$entry"
+install -m644 README.md README.es.md CHANGELOG.md "$pkg/usr/share/doc/$name/"
+install -m644 COPYING "$pkg/usr/share/doc/$name/copyright"
+cd "$tmp"
+printf 'Source: %s\n\nPackage: %s\nArchitecture: any\n' "$name" "$name" > debian/control
+libs=$(dpkg-shlibdeps -O "$dest/build/skippy-xd" | sed -n 's/^shlibs:Depends=//p')
+test -n "$libs"
+cat > "$pkg/DEBIAN/control" <<EOF
+Package: $name
+Version: $version
+Architecture: $arch
+Maintainer: DeQ Industries <noreply@github.com>
+Section: x11
+Priority: optional
+Depends: $libs, bash, coreutils, util-linux, python3, python3-gi, gir1.2-gtk-3.0, x11-xserver-utils
+Recommends: xfconf
+Homepage: https://github.com/DeQ-Industries-Software/skippy-xd
+Description: X11 window overview and animated workspace switching
+ Includes a GTK settings panel with English and Spanish translations.
+EOF
+dpkg-deb --root-owner-group --build "$pkg" "$root/${name}_${version}_${arch}.deb"

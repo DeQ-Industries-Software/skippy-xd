@@ -219,3 +219,13 @@ miwMouse2 = close-ewmh
 miwMouse3 = iconify
 miwMouse4 = keysNext
 miwMouse5 = keysPrev
+
+[deq]
+swipeEnabled = 1
+swipeBounce = 1
+swipeAxis = 0
+swipeEffect = 2
+swipeBuffer = 1
+swipeSpeed = 100
+swipeIndicator = 2
+swipeSize = 150

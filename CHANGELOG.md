@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.3 · Animated workspace switching
+
+Hold the assigned mouse button and move to switch workspaces. Reverse direction without releasing to go back. A short click opens the overview.
+
+- Choose Cube, Slide or Cover, with optional double bounce, speed control and double buffering for Cube.
+- Follow a horizontal or vertical workspace layout automatically or choose the axis yourself. Show animated dots on screen, on the pointer or nowhere.
+- Prepare the overview while the button is held. Keep minimized previews in memory across listener restarts within the same X11 session.
+- Build from source on Ubuntu, Xubuntu, CachyOS or Arch. An amd64 package is available for Ubuntu 24.04. Use an X11 session with compositing enabled.
+
+## 1.1.3 · Cambio de escritorio animado
+
+Mantén pulsado el botón asignado y mueve el ratón para cambiar de escritorio. Invierte la dirección sin soltar para volver. Un clic breve abre el mosaico.
+
+- Elige Cubo, Deslizamiento o Cortinilla. Ajusta la velocidad, el doble rebote y el doble búfer del cubo.
+- Detecta una fila o columna de escritorios o elige la orientación manualmente. Muestra los puntos en pantalla, en el puntero u ocúltalos.
+- El mosaico se prepara al pulsar el botón. Las miniaturas minimizadas se conservan en memoria al reiniciar el proceso del ratón dentro de la misma sesión X11.
+- Compila desde las fuentes en Ubuntu, Xubuntu, CachyOS o Arch. Hay un paquete amd64 para Ubuntu 24.04. Usa X11 con el compositor activado.
+
 ## 1.1.2 · Minimized window previews and readable labels
 
 - Show the last visible image of minimized windows when the background process is running and X11 compositing is available.

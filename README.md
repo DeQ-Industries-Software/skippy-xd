@@ -1,4 +1,6 @@
-# Skippy-XD · DeQ Industries · v1.1.2
+# Skippy-XD · DeQ Industries · v1.1.3
+
+[**Leer en castellano**](README.es.md) · [Download v1.1.3](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.3)
 
 See all your windows at a glance on Linux with X11. Open the overview with **a keyboard shortcut of your choice or even a mouse button**. Select a window to switch to it, or return to your original window by pressing **Esc**, clicking the background or using the same shortcut again.
 
@@ -10,58 +12,83 @@ DeQuevedo’s edition adds a smooth return animation, a rounded selection border
 
 [Changelog](CHANGELOG.md) · [Downloads](https://github.com/DeQ-Industries-Software/skippy-xd/releases) · [License](COPYING)
 
+## Switch workspaces with the mouse
+
+Choose **Shortcuts → Mouse → Capture**, press the middle button or a side button, then click **Save**. Use **Startup** to keep it working after login. A quick click opens the overview. Hold the button and move sideways to switch workspaces. Reverse direction without releasing to go back. With two workspaces either direction switches to the other one.
+
+Open **Workspaces** to choose **Cube**, **Slide** or **Cover**. Double bounce is independent of the animation. Cube double buffering prepares the next frame ahead of the monitor refresh. Speed ranges from 50% to 200%. The default is 100%. The 555 ms base time excludes workspace preparation and the optional bounce.
+
+Choose **Automatic** for a single row or column, or force **Horizontal** or **Vertical**. In a column move up or down. The dots and arrows rotate with the gesture. Choose a centered indicator, a pointer indicator or no indicator. Size ranges from 75% to 200%. Click **Save** and try the next gesture. **Preview** tests the window overview only.
+
 ## Before you start
 
 This edition requires **X11** and has been tested with XFCE and XFWM4. Run `echo "$XDG_SESSION_TYPE"` in a terminal. If it prints `wayland`, log in to an X11 session such as XFCE before starting Skippy.
 
 ### Minimized windows and labels
 
-Enable **Startup** in Settings and save your changes to keep the background process running. With X11 compositing enabled, Skippy can then show the last visible image of a minimized window. A slightly darker preview with a blue minimize symbol and a framed **Minimized** label identifies the minimized window. The image stays frozen until you restore the window. Skippy keeps these previews in memory only, with a 128 MiB budget for retained window images. The oldest images are released first.
+The snapshot cache survives a restart of the mouse listener within the same X11 session. Logging out clears it. Enable **Startup** in Settings and save your changes to keep the background process running. With X11 compositing enabled, Skippy can then show the last visible image of a minimized window. A slightly darker preview with a blue minimize symbol and a framed **Minimized** label identifies the minimized window. The image stays frozen until you restore the window. Skippy keeps these previews in memory only, with a 128 MiB budget for retained window images. The oldest images are released first.
 
 If the window was already minimized when Skippy started, restore it once and minimize it again. When no image is available, Skippy shows the window title and an application icon or a small window symbol on a solid background.
 
 Labels stay above the previews. If a label would overlap a neighboring preview, Skippy moves it inside its own window near the bottom edge.
 
-## 1. Install dependencies
+Use an X11 compositor for snapshots and workspace transitions. In XFCE, enable **Window Manager Tweaks → Compositor → Enable display compositing** and configure at least two workspaces under **Settings → Workspaces**.
+
+## Ubuntu 24.04 or Xubuntu 24.04 on amd64 · Install without compiling
+
+Download `skippy-xd-deq_1.1.3_amd64.deb` and `SHA256SUMS.release` from [Releases](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.3). Open a terminal in the download folder. Run each line separately and stop if a check fails.
+
+```bash
+dpkg --print-architecture
+grep '  skippy-xd-deq_1.1.3_amd64.deb$' SHA256SUMS.release | sha256sum -c -
+sudo apt install ./skippy-xd-deq_1.1.3_amd64.deb
+skippy-xd-deq-settings
+```
+
+The first command must print `amd64`. The launcher is `skippy-xd-deq`. After a package upgrade, log out and back in to restart the listener. For other architectures or a local build, follow the steps below. Choose one installation method per account.
+
+## 1. Build from GitHub · Install dependencies
+
+Open Terminal and copy the block for your distribution. The password prompt may show nothing while you type. Stop on errors before moving to step 2.
 
 ### Ubuntu 24.04 or Xubuntu 24.04
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y git build-essential meson ninja-build pkg-config util-linux libx11-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxft-dev libxinerama-dev libxrender-dev libxpresent-dev libxrandr-dev x11-xserver-utils libjpeg-dev libpng-dev libgif-dev zlib1g-dev python3-gi gir1.2-gtk-3.0
+sudo apt-get install -y git build-essential meson ninja-build pkg-config util-linux libx11-dev libx11-xcb-dev libxcb1-dev libxcursor-dev libxcomposite-dev libxdamage-dev libxext-dev libxfixes-dev libxft-dev libxinerama-dev libxrender-dev libxpresent-dev libxrandr-dev x11-xserver-utils libjpeg-dev libpng-dev libgif-dev zlib1g-dev python3-gi gir1.2-gtk-3.0 xfconf
 ```
 
 ### CachyOS or Arch Linux
 
 ```bash
-sudo pacman -S --needed git base-devel meson ninja pkgconf util-linux libx11 libxcomposite libxdamage libxext libxfixes libxft libxinerama libxrender libxpresent libxrandr xorg-xrandr libjpeg-turbo libpng giflib zlib python-gobject gtk3
+sudo pacman -S --needed git base-devel meson ninja pkgconf util-linux libx11 libxcb libxcursor libxcomposite libxdamage libxext libxfixes libxft libxinerama libxrender libxpresent libxrandr xorg-xrandr libjpeg-turbo libpng giflib zlib python-gobject gtk3 xfconf
 ```
 
-## 2. Build v1.1.2 on a new machine
+## 2. Build v1.1.3 on a new machine
 
 Open a terminal in your desktop session and run these commands as a regular user. Choose a fresh installation directory.
 
 ```bash
 mkdir -p ~/.local/opt
-git clone --branch v1.1.2 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.2
-cd ~/.local/opt/skippy-v1.1.2
-sha256sum -c SHA256SUMS
+git clone --branch v1.1.3 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.3
+cd ~/.local/opt/skippy-v1.1.3
+sha256sum --quiet -c SHA256SUMS
 ./compilar
 ./instalar-menu
 ./iniciar
 ```
 
-Press **Esc** to close the overview. Open **Ajustes de Skippy-XD** (Skippy-XD Settings) from the application menu or run `./ajustes`.
+A successful checksum check is silent. If the folder already exists, use a fresh path in both commands. Open two windows before testing. Press **Esc** to close the overview. Open **Skippy-XD Settings** from the application menu or run `./ajustes`.
 
 ### Rebuild offline
 
-Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.2) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
+Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.3) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
 
 ```bash
-sha256sum -c skippy-deq-v1.1.2.tar.gz.sha256
+sha256sum -c skippy-deq-v1.1.3.tar.gz.sha256
 mkdir -p ~/.local/opt
-tar -xzf skippy-deq-v1.1.2.tar.gz -C ~/.local/opt
-cd ~/.local/opt/skippy-deq-v1.1.2
+tar -xzf skippy-deq-v1.1.3.tar.gz -C ~/.local/opt
+cd ~/.local/opt/skippy-deq-v1.1.3
 ./compilar
 ./instalar-menu
 ./iniciar
@@ -79,9 +106,9 @@ Open **Skippy-XD Settings → Shortcuts**. Choose **Capture** next to Keyboard o
 
 ### Updating an existing installation
 
-To upgrade from 1.1.0, use the new release archive and its matching checksum or clone the new tag as shown above. No profile migration is required.
+To upgrade a source build, use the new release archive and its matching checksum or clone the new tag as shown above. No profile migration is required.
 
-Build in a fresh directory and run `./instalar-menu` there. Your personal profile stays in place. If your keyboard shortcut points to an older installation, update its path in XFCE before deleting that directory. The application stores the startup command and mouse binding in `~/.config/autostart/skippy-deq.desktop` and respects `XDG_CONFIG_HOME`. Reconfigure these settings if you move the installation.
+Before switching paths, note your shortcuts. Remove the mouse and keyboard assignments and turn off startup in the old settings, then save. Log out and back in. Build in a fresh directory and run `./instalar-menu` there. Your personal profile stays in place. If your keyboard shortcut points to an older installation, update its path in XFCE before deleting that directory. The application stores the startup command and mouse binding in `~/.config/autostart/skippy-deq.desktop` and respects `XDG_CONFIG_HOME`. Reassign the shortcuts and enable startup in the new settings. Keep the new directory in place.
 
 ### Manual keyboard setup in XFCE
 
@@ -100,13 +127,13 @@ If you prefer to set up the shortcut in XFCE, run `realpath iniciar` from the pr
 
 ## 4. Settings and backups
 
-Open **Ajustes de Skippy-XD** from the XFCE menu or run `./ajustes`. XFWM4 draws the title bar and window controls using your desktop theme. The settings panel follows your session language. Spanish sessions use Spanish, and other sessions use English.
+Open **Skippy-XD Settings** from the XFCE menu or run `./ajustes`. XFWM4 draws the title bar and window controls using your desktop theme. The settings panel follows your session language. Spanish sessions use Spanish, and other sessions use English.
 
 | Button | What it does |
 | --- | --- |
-| Probar (Preview) | Try your changes without saving. Press Esc to exit. |
-| Guardar (Save) | Save your profile, shortcuts and startup choice. |
-| Restaurar valores originales (Restore defaults) | Ask for confirmation, then restore the entire original profile, without changing shortcuts or startup. |
+| Preview | Try the window overview without saving. Press Esc to exit. |
+| Save | Save your profile, shortcuts and startup choice. |
+| Restore defaults | Ask for confirmation, then restore the entire original profile, without changing shortcuts or startup. |
 
 Your profile lives in `~/.config/skippy-deq/skippy-xd/skippy-xd.rc`. If you set `XDG_CONFIG_HOME`, it replaces `~/.config`. Each time you overwrite your profile, the previous copy is saved as `skippy-xd.rc.bak`. Copy your personal profile when moving to another machine. Leave the reference profile in `rapido-config` untouched.
 
@@ -131,12 +158,19 @@ The reference rate accepts 1–200 Hz with two decimal places. The configuration
 
 Skippy uses XPresent when available. Run `SKIPPY_TIMING=1 ./iniciar 2>timing.log` to record presentation timing. MSC values count X server refresh cycles. They cannot tell you exactly what appeared on the physical display.
 
+## Troubleshooting
+
+- **No overview**. Run `echo "$XDG_SESSION_TYPE"` and check for `x11`. From the source folder run `./iniciar` in Terminal to see errors.
+- **No workspace motion**. Check compositing, the number of workspaces, the assigned button and the **Workspaces** switch. Save changes. A keyboard shortcut opens the overview only.
+- **Missing dependency**. Rerun the dependency block for your distribution and run `./compilar` again.
+- **Wrong settings panel**. Launch `./ajustes` from the directory you just built or `skippy-xd-deq-settings` for the package. Check for v1.1.3 in its title.
+
 ## Layout benchmark
 
 Run `./bench/run` from the project directory on Linux with GCC and the build dependencies installed. It compares the reference algorithm in `bench/base.c` with `src/layout.c` across 90 synthetic layouts. It reports median execution time in microseconds and differences in coordinates and overall dimensions. The benchmark excludes startup time and compositor frame delivery. On slower machines, increase the timeout in `bench/run` if needed.
 
 ## Credits and license
 
-Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.2. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
+Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.3. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
 
 Changes cover rendering, timing, focus management, thumbnails, labels, selection, filtering and startup. The source archive builds with Meson and contains no binaries or third-party packaging recipes.

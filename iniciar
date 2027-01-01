@@ -1,17 +1,24 @@
 #!/bin/bash
 set -eu
-cd -- "$(dirname -- "$0")"
+if [[ "$0" == /* && ! -L "$0" ]]; then
+    cd -- "${0%/*}"
+else
+    cd -- "$(dirname -- "$(readlink -f -- "$0")")"
+fi
 umask 077
-if [[ "${1:-}" != --direct && -z "${SKIPPY_PREVIEW_HOME:-}" ]]; then
+if [[ "${1:-}" == --prepare ]]; then
+    export SKIPPY_PREPARE_FD7=1
+elif [[ "${1:-}" != --direct && -z "${SKIPPY_PREVIEW_HOME:-}" ]]; then
     ./build/skippy-xd --session-activate && exit 0
 fi
 runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/skippy-deq-${DISPLAY//\//_}"
-mkdir -p -- "$runtime"
+[[ -d "$runtime" ]] || mkdir -p -- "$runtime"
 fifo="$runtime/toggle"
 [[ -p "$fifo" ]] || mkfifo "$fifo" 2>/dev/null || [[ -p "$fifo" ]]
 exec 9<>"$fifo"
 exec 8>"$runtime/lock"
 if ! flock -n 8; then
+    [[ -z "${SKIPPY_PREPARE_FD7:-}" ]] || exit 0
     printf t >&9
     exit 0
 fi

@@ -1,10 +1,17 @@
 #!/bin/bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
+locale=${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}}
+message() {
+    case "${locale,,}" in
+        es|es[_:.-]*) printf '%s\n' "$1" ;;
+        *) printf '%s\n' "$2" ;;
+    esac
+}
 for util in meson ninja pkg-config flock; do
-    command -v "$util" >/dev/null || { echo "Falta $util. Consulta README.md." >&2; exit 1; }
+    command -v "$util" >/dev/null || { message "Falta $util. Consulta README.es.md." "Missing $util. See README.md." >&2; exit 1; }
 done
-pkg-config --print-errors --exists x11 xcomposite xdamage xext xfixes xft xrender xpresent xinerama xrandr
+pkg-config --print-errors --exists x11 x11-xcb xcb xcursor xcomposite xdamage xext xfixes xft xrender xpresent xinerama xrandr
 if [[ -f build/meson-private/coredata.dat ]]; then
     meson setup --reconfigure build --buildtype=release -Dskippy_xinerama=enabled
 else
@@ -13,4 +20,4 @@ fi
 meson compile -C build
 test -x build/skippy-xd
 bash -n iniciar
-echo "Compilación terminada. Ejecuta ./iniciar en tu sesión X11."
+message "Compilación terminada. Ejecuta ./iniciar en tu sesión X11." "Build complete. Run ./iniciar in your X11 session."
