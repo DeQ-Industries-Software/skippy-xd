@@ -51,7 +51,7 @@ static void read_swipe_preferences(void){
         if(!strcmp(key,"swipeEnabled") && (v==0 || v==1))swipePrefs.enabled=v;
         if(!strcmp(key,"swipeIndicator") && v>=0 && v<=2)swipePrefs.indicator=v;
         if(!strcmp(key,"swipeBounce") && (v==0 || v==1))swipePrefs.bounce=v;
-        if(!strcmp(key,"swipeEffect") && v>=0 && v<=2)swipePrefs.effect=v;
+        if(!strcmp(key,"swipeEffect") && v>=0 && v<=3)swipePrefs.effect=v;
         if(!strcmp(key,"swipeAxis") && v>=0 && v<=2)swipePrefs.orientation=v;
         if(!strcmp(key,"swipeBuffer") && (v==0 || v==1))swipePrefs.buffered=v;
         if(!strcmp(key,"swipeSpeed") && v>=50 && v<=200)swipePrefs.speed=v;
@@ -97,7 +97,8 @@ typedef struct {
     int w,h,from,to,dir,opcode,length,vertical;
     Picture faces[2];
     Pixmap src,dst,buf,spare;
-    Picture spareCanvas;
+    Picture spareCanvas,thirdCanvas;
+    Pixmap third;
     long long ust,msc,target;
     double period;
     int pending,missed;
@@ -252,7 +253,7 @@ static void slide(Display *d,Swipe *s,int dx){
     int space=offset>entering?offset-entering:0;
     if(s->rebounding)space=w-entering;
     int leaving=w-entering-space;
-    if(swipePrefs.effect==2 && !s->rebounding && entering<w){
+    if(swipePrefs.effect>=2 && !s->rebounding && entering<w){
         cube(d,s,entering);
     }else{
         int pos=dx>0?entering+space:0;
@@ -295,13 +296,19 @@ static void slide(Display *d,Swipe *s,int dx){
         XPresentPixmap(d,s->cover,s->buf,++s->serial,None,None,0,0,None,None,None,
                        PresentOptionCopy,s->target,0,0,NULL,0);
         XFlush(d);
-        if(++s->pending==2){
+        if(++s->pending==(s->third?3:2)){
             finish_frame(d,s);
             if(!s->eid)return;
         }
         if(s->spare){
-            Pixmap p=s->buf;s->buf=s->spare;s->spare=p;
-            Picture pic=s->canvas;s->canvas=s->spareCanvas;s->spareCanvas=pic;
+            Pixmap p=s->buf;Picture pic=s->canvas;
+            s->buf=s->spare;s->canvas=s->spareCanvas;
+            if(s->third){
+                s->spare=s->third;s->spareCanvas=s->thirdCanvas;
+                s->third=p;s->thirdCanvas=pic;
+            }else{
+                s->spare=p;s->spareCanvas=pic;
+            }
             return;
         }
     }
@@ -371,6 +378,8 @@ static void dispose_swipe(Display *d,Swipe *s){
     if(!s->cover)return;
     if(s->eid)XPresentFreeInput(d,s->cover,s->eid);
     if(s->badge)XRenderFreePicture(d,s->badge);
+    if(s->thirdCanvas)XRenderFreePicture(d,s->thirdCanvas);
+    if(s->third)XFreePixmap(d,s->third);
     if(s->spareCanvas)XRenderFreePicture(d,s->spareCanvas);
     if(s->spare)XFreePixmap(d,s->spare);
     if(s->vertical && s->shadow)XRenderFreePicture(d,s->shadow);
@@ -392,6 +401,8 @@ static int begin_swipe(Display *d,Window root, Swipe *s,int sign){
     if(!XGetSelectionOwner(d,XInternAtom(d,cm,False)))return 0;
     XWindowAttributes attr;
     if(!XGetWindowAttributes(d,root,&attr))return 0;
+    // Stop speculative overview work before copying the desktop.
+    cancel_click();
     int w=attr.width,h=attr.height;
     *s=(Swipe){.root=root,.w=w,.h=h,.from=from,.to=to,.dir=sign,.count=count,.vertical=axis.vertical,.length=axis.vertical?h:w};
     s->src=XCreatePixmap(d,root,w,h,attr.depth);
@@ -418,7 +429,7 @@ static int begin_swipe(Display *d,Window root, Swipe *s,int sign){
     if(s->vertical)make_shadow(d,s);
     else s->shadow=shadow_rows[sign>0];
     s->period=16666.67;
-    if(swipePrefs.effect==2){
+    if(swipePrefs.effect>=2){
         if(s->eid && swipePrefs.buffered){
             s->spare=XCreatePixmap(d,root,w,h,attr.depth);
             s->spareCanvas=XRenderCreatePicture(d,s->spare,XRenderFindVisualFormat(d,attr.visual),0,NULL);
@@ -429,31 +440,43 @@ static int begin_swipe(Display *d,Window root, Swipe *s,int sign){
         }
     }
     s->canvas=XRenderCreatePicture(d,s->buf,XRenderFindVisualFormat(d,attr.visual),0,NULL);
-    if(swipePrefs.effect!=2)request_desktop(d,root,to);
+    if(swipePrefs.effect<2)request_desktop(d,root,to);
     return 1;
 }
 
+// Only the capture worker uses this connection. glide joins it before
+// another gesture can begin. Keep X11 setup out of the first frame pair.
+static Display *capture_display;
 // Do not block the animation loop waiting for XFWM to map its windows.
 static void *prepare_target(void *ptr){
     Swipe *s=ptr;
-    Display *d=XOpenDisplay(NULL);
+    Display *d=capture_display?capture_display:XOpenDisplay(NULL);
     int layers=0;
     if(d){
+        if(swipePrefs.effect>=2){
+            // Offset XFWM mapping from submission of the first frame pair.
+            // Only the capture worker waits; the renderer keeps running.
+            usleep(2500);
+            request_desktop(d,s->root,s->to);
+        }
         for(int i=0;i<80;i++){
             if(desktop_value(d,s->root,"_NET_CURRENT_DESKTOP")==s->to){
+                long long settled=micros()+65000;
                 usleep(6500);
                 layers=capture_workspace(d,s,1);
                 if(s->fresh || !s->reused){
                     // XFWM advertises the new desktop before clients have
                     // repainted. Never publish the provisional scene.
-                    usleep(65000);
+                    // The provisional capture also consumes repaint time.
+                    long long remaining=settled-micros();
+                    if(remaining>0)usleep(remaining);
                     layers=capture_workspace(d,s,0);
                 }
                 break;
             }
             usleep(2000);
         }
-        XCloseDisplay(d);
+        if(d!=capture_display)XCloseDisplay(d);
     }
     s->prepared=micros();
     atomic_store(&s->layers,layers?layers:-1);
@@ -478,7 +501,7 @@ static void glide(Display *d,Swipe *s){
     long long trigger=s->begin;
     pthread_t worker;
     int joined=0;
-    if(swipePrefs.effect!=2){
+    if(swipePrefs.effect<2){
         joined=pthread_create(&worker,NULL,prepare_target,s)==0;
         if(!joined)prepare_target(s);
     }
@@ -491,7 +514,7 @@ static void glide(Display *d,Swipe *s){
     while(1){
         long long now=micros();
         double step=prev?fmin(21.5,(now-tick)/1000.):16.667;
-        int rotating=swipePrefs.effect==2;
+        int rotating=swipePrefs.effect>=2;
         if(rotating && s->eid)step=s->period/1000.;
         tick=now;
         int ready=atomic_load(&s->layers);
@@ -535,13 +558,19 @@ static void glide(Display *d,Swipe *s){
         // The destination is still edge-on, so it is safe to start late.
         if(rotating && !started){
             started=1;
-            // The first frame has been submitted. Prepare the second one
-            // before starting destination capture on a separate connection.
+            // Insert a new surface before the first in-flight pixmap.
+            // Allocate it only after submitting the first frame.
+            if(s->spare && s->eid){
+                int screen=DefaultScreen(d);
+                s->third=s->spare;s->thirdCanvas=s->spareCanvas;
+                s->spare=XCreatePixmap(d,s->root,s->w,s->h,DefaultDepth(d,screen));
+                s->spareCanvas=XRenderCreatePicture(d,s->spare,
+                        XRenderFindVisualFormat(d,DefaultVisual(d,screen)),0,NULL);
+            }
             ms+=s->period/1000.;
             double q=(0.12*ms+0.0065*ms*ms)/120.;
             n=(int)lround(120.*tanh(q)*s->length/1920.);
             slide(d,s,s->dir*n);
-            request_desktop(d,s->root,s->to);
             joined=pthread_create(&worker,NULL,prepare_target,s)==0;
             if(!joined)prepare_target(s);
         }
@@ -554,8 +583,10 @@ static void glide(Display *d,Swipe *s){
         if(swipePrefs.bounce)rebound(d,s,span);
     }
     if(s->pending){
-        Pixmap final=s->buf;s->buf=s->spare;s->spare=final;
-        finish_frame(d,s);
+        // The most recently submitted surface is at the tail of the ring.
+        Pixmap *tail=s->third?&s->third:&s->spare;
+        Pixmap final=s->buf;s->buf=*tail;*tail=final;
+        while(s->pending)finish_frame(d,s);
     }
     fprintf(stderr,"glide %d->%d dir=%d layers=%d retained=%d ready=%.1fms waits=%d duration=%.1fms frames=%d avg=%.2f max=%.2f slow=%u missed=%d present=%d\n",
        s->from,s->to,s->dir,atomic_load(&s->layers),s->reused,(s->prepared-trigger)/1000.,waits,
@@ -603,7 +634,6 @@ static int handle_gesture(Display *d,Window root,Gesture *g,XEvent *e,
         Swipe s={0};
         int dir=dx>0?1:-1;
         if(begin_swipe(d,root,&s,dir)){
-            cancel_click();
             g->last=dir;
             if(!up)s.grabTime=g->time;
             if(swipePrefs.indicator==2)center_badge(d,&s,g->x,g->y);

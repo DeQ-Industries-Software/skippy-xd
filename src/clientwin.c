@@ -219,9 +219,6 @@ clientwin_create(MainWin *mw, Window client) {
 	session_t *ps = mw->ps;
 	ClientWin *cw = NULL;
 
-	XWindowAttributes attr = { };
-	XGetWindowAttributes(ps->dpy, client, &attr);
-
 	cw = smalloc(1, ClientWin);
 	{
 		static const ClientWin CLIENTWT_DEF = CLIENTWT_INIT;
@@ -324,7 +321,11 @@ clientwin_update(ClientWin *cw) {
 	XWindowAttributes wattr = { };
 	XGetWindowAttributes(ps->dpy, cw->src.window, &wattr);
 
-	{
+	// wm_find_frame returns a direct child of the root.
+	if (ps->o.includeFrame && wattr.width && wattr.height && wattr.root == ps->root) {
+		cw->src.x = wattr.x;
+		cw->src.y = wattr.y;
+	} else {
 		Window tmpwin = None;
 		XTranslateCoordinates(ps->dpy, cw->src.window, wattr.root,
 				-wattr.border_width, -wattr.border_width,
@@ -734,16 +735,23 @@ clientwin_repaint(ClientWin *cw, const XRectangle *pbound)
 				XRenderPictureAttributes pad = { .repeat = RepeatPad };
 				if (!cw->snapshot) {
 					cw->sample_step = 1;
-					// Reuse the backing pixmap until live previews are mapped.
-					bool same = !mw->exit_layer && cw->src.format->id == cw->mini.format->id;
-					Pixmap store = same ? cw->pixmap : XCreatePixmap(ps->dpy, mw->window,
-							cw->src.width, cw->src.height, cw->src.format->depth);
-					cw->snapshot = XRenderCreatePicture(ps->dpy, store, cw->src.format, CPRepeat, &pad);
-					if (!same) XFreePixmap(ps->dpy, store);
-					XTransform identity = { .matrix = {{65536,0,0},{0,65536,0},{0,0,65536}} };
-					XRenderSetPictureTransform(ps->dpy, source, &identity);
-					XRenderComposite(ps->dpy, PictOpSrc, source, None, cw->snapshot,
-							0, 0, 0, 0, 0, 0, cw->src.width, cw->src.height);
+					// Read the named backing pixmap until the first mip level.
+					// Freeze the reverse transition before focus changes.
+					if (!mw->exit_layer && !cw->zombie && cw->cpixmap) {
+						cw->snapshot = XRenderCreatePicture(ps->dpy, cw->cpixmap,
+								cw->src.format, CPRepeat, &pad);
+					} else {
+						// Reuse the backing pixmap until live previews are mapped.
+						bool same = !mw->exit_layer && cw->src.format->id == cw->mini.format->id;
+						Pixmap store = same ? cw->pixmap : XCreatePixmap(ps->dpy, mw->window,
+								cw->src.width, cw->src.height, cw->src.format->depth);
+						cw->snapshot = XRenderCreatePicture(ps->dpy, store, cw->src.format, CPRepeat, &pad);
+						if (!same) XFreePixmap(ps->dpy, store);
+						XTransform identity = { .matrix = {{65536,0,0},{0,65536,0},{0,0,65536}} };
+						XRenderSetPictureTransform(ps->dpy, source, &identity);
+						XRenderComposite(ps->dpy, PictOpSrc, source, None, cw->snapshot,
+								0, 0, 0, 0, 0, 0, cw->src.width, cw->src.height);
+					}
 					XRenderSetPictureFilter(ps->dpy, cw->snapshot, FilterBilinear, NULL, 0);
 				}
 				// Expose shrinks monotonically. Each 2x reduction averages a
@@ -766,6 +774,8 @@ clientwin_repaint(ClientWin *cw, const XRectangle *pbound)
 					XRenderSetPictureFilter(ps->dpy, half, FilterBilinear, NULL, 0);
 				}
 				source = cw->snapshot;
+				if (mw->exit_layer && mw->exit_start && mw->exit_alpha == 65535 &&
+						!mw->format->direct.alphaMask) return;
 				double ratio = 1.0 / (cw->factor * cw->sample_step);
 				XTransform t = mw->transform;
 				t.matrix[0][0] = t.matrix[1][1] = XDoubleToFixed(ratio);

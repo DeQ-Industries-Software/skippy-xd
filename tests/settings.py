@@ -36,6 +36,11 @@ with tempfile.TemporaryDirectory() as tmp:
         w.load(d['FILE'].read_bytes())
         assert all(widget.get_active_id()==value for widget in (axis,effect,indicator))
         assert not bounce.get_active() and speed.get_value()==125
+    effect.set_active_id('3')
+    assert buffer.get_sensitive()
+    w.write(None)
+    w.load(d['FILE'].read_bytes())
+    assert effect.get_active_id()=='3'
     enabled.set_active(False)
     assert not any(widget.get_sensitive() for widget in (axis,effect,speed,buffer,bounce,indicator,size))
     w.write(None,True)

@@ -11,7 +11,7 @@ for lang in ('es_ES.UTF-8', 'es-MX:en', 'en_US.UTF-8', 'C'):
     tr = module['tr']
     required = {'Teclado','Ratón','Capturar…','Quitar','Guardar','Probar',
                 'Restaurar valores originales','Escritorios','Cubo','Deslizamiento',
-                'Cortinilla','Doble rebote al llegar al borde','Doble búfer para el cubo'}
+                'Cortinilla','Doble rebote al llegar al borde','Triple búfer para el cubo'}
     for path in ('ajustes','atajos.py'):
         for node in ast.walk(ast.parse((root/path).read_text())):
             if isinstance(node, ast.Call) and getattr(node.func,'id','') == 'tr':

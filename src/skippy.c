@@ -856,7 +856,10 @@ static bool present_frame(MainWin *mw)
 	}
 	XFlush(d);
 	stage_next(mw);
-	long deadline = frame_us() + 45000;
+	// The first reverse fence also waits for all full-size snapshots.
+	// Allow that one batch extra time before abandoning Present.
+	const bool capture = mw->exit_layer && mw->exit_start && !mw->refresh_start;
+	long deadline = frame_us() + (capture ? 90000 : 45000);
 	struct pollfd fd = { .fd = ConnectionNumber(d), .events = POLLIN };
 	while (frame_us() < deadline) {
 		XEvent ev;
@@ -877,7 +880,7 @@ static bool present_frame(MainWin *mw)
 						(unsigned long long)done->ust);
 			XFreeEventData(d, &ev.xcookie);
 			if (match) {
-				if (queued || mw->transition_cover) return true;
+				if (queued || mw->transition_cover || !mw->exit_layer) return true;
 				XGCValues values = { .graphics_exposures = False };
 				if (!mw->frame_gc) mw->frame_gc = XCreateGC(d, mw->window, GCGraphicsExposures, &values);
 				XCopyArea(d, mw->frame_pixmap, frame_target(mw), mw->frame_gc,
@@ -969,23 +972,24 @@ static void paint_clients(MainWin *mw, dlist *clients, float multiplier, float t
 {
 	Display *display = mw->ps->dpy;
 	XRectangle *clips = NULL;
-	if (mw->animation_buffer && !mw->exit_layer && mw->ps->o.normal_opacity == 255 &&
-			timeslice < 0.65f && mw->clientondesktop) {
-		// The entrance uses a fixed list until the live handoff.
+	dlist *layers = mw->exit_layer ? clients : mw->clientondesktop;
+	if (mw->animation_buffer && mw->ps->o.normal_opacity == 255 &&
+			timeslice < 0.65f && layers) {
+		// Use the actual stacking order for each direction.
 		if (!mw->clip_rects) {
-			mw->clip_capacity = dlist_len(mw->clientondesktop);
+			mw->clip_capacity = dlist_len(layers);
 			mw->clip_rects = calloc(mw->clip_capacity, sizeof(*clips));
 		}
 		clips = mw->clip_rects;
 	}
 	if (clips) {
-		foreach_dlist (mw->clientondesktop) {
+		foreach_dlist (layers) {
 			clientwin_move(iter->data, multiplier, mw->xoff, mw->yoff, timeslice);
 			update_scaled_core(iter->data);
 		}
 	}
 	int clipped = 0;
-	foreach_dlist (mw->exit_layer ? clients : mw->clientondesktop) {
+	foreach_dlist (layers) {
 		ClientWin *cw = (ClientWin *) iter->data;
 		if (!clips) clientwin_move(cw, multiplier, mw->xoff, mw->yoff, timeslice);
 		if (mw->exit_layer && !mw->exit_visible && getenv("SKIPPY_GEOMETRY"))
@@ -1019,7 +1023,7 @@ static void paint_clients(MainWin *mw, dlist *clients, float multiplier, float t
 	// previews but below the transition cover until presentation.
 	if (!mw->animation_buffer && timeslice >= 1.0f && mw->ps->o.tooltip_show &&
 			mw->ps->o.mode != PROGMODE_PAGING) {
-		foreach_dlist (mw->clientondesktop) {
+		foreach_dlist (layers) {
 			ClientWin *cw = iter->data;
 			if (!cw->mapped || !cw->tooltip || !cw->tooltip->text) continue;
 			tooltip_move(cw->tooltip, cw);
@@ -1048,12 +1052,20 @@ static float entrance_curve(float t)
 // Never write into a surface still being read by Present.
 static void stage_next(MainWin *mw)
 {
-	if (!mw->animation_buffer || mw->exit_layer || mw->transition_cover ||
+	if (!mw->animation_buffer || mw->transition_cover ||
 			mw->ps->o.mode != PROGMODE_EXPOSE || getenv("SKIPPY_SERIAL")) return;
-	long count = lround(mw->ps->o.animationDuration * mw->ps->o.animationRefresh / 1000.0);
-	if (count < 2) return;
-	int index = (int)(mw->current_position * count + 0.5f) + 1;
-	if (index >= count) return;
+	float t;
+	if (mw->exit_layer) {
+		if (!mw->exit_order || mw->exit_alpha) return;
+		t = mw->staged_position = mw->next_exit_position;
+	} else {
+		long count = lround(mw->ps->o.animationDuration * mw->ps->o.animationRefresh / 1000.0);
+		if (count < 2) return;
+		int index = (int)(mw->current_position * count + 0.5f) + 1;
+		if (index >= count) return;
+		mw->staged_position = (float)index / count;
+		t = entrance_curve(mw->staged_position);
+	}
 	Display *d = mw->ps->dpy;
 	if (!mw->spare_pixmap) {
 		mw->spare_pixmap = XCreatePixmap(d, mw->window, mw->width, mw->height, mw->depth);
@@ -1062,11 +1074,9 @@ static void stage_next(MainWin *mw)
 	swap_buffers(mw);
 	XRenderComposite(d, PictOpSrc, mw->animation_base, None, mw->animation_buffer,
 			0, 0, 0, 0, 0, 0, mw->width, mw->height);
-	mw->staged_position = (float)index / count;
-	float t = entrance_curve(mw->staged_position);
 	float scale = 1.0f + t * (mw->multiplier - 1.0f);
 	mainwin_transform(mw, scale);
-	paint_clients(mw, mw->clientondesktop, scale, t);
+	paint_clients(mw, mw->exit_layer ? mw->exit_order : mw->clientondesktop, scale, t);
 	swap_buffers(mw);
 	mw->staged = true;
 	XFlush(d);
@@ -1080,10 +1090,10 @@ anime(
 )
 {
 	mw->current_position = timeslice;
-	bool reuse = mw->staged && !mw->exit_layer && timeslice < 1.0f &&
+	bool reuse = mw->staged && timeslice < 1.0f &&
 			fabsf(mw->staged_position - timeslice) < 0.003f;
-	if (getenv("SKIPPY_TIMING") && !mw->exit_layer && timeslice < 1.0f)
-		fprintf(stderr, "entry %.4f cached %d\n", timeslice, reuse);
+	if (getenv("SKIPPY_TIMING") && timeslice < 1.0f)
+		fprintf(stderr, "%s %.4f cached %d\n", mw->exit_layer ? "return" : "entry", timeslice, reuse);
 	long begin = frame_us();
 	if (!mw->exit_layer && mw->ps->o.mode == PROGMODE_EXPOSE && timeslice < 1.0f)
 		timeslice = entrance_curve(timeslice);
@@ -1092,6 +1102,10 @@ anime(
 
 	Display *display = mw->ps->dpy;
 	bool buffered = mw->ps->o.pseudoTrans && mw->ps->o.mode == PROGMODE_EXPOSE;
+	// The first return frame is exactly the captured overview on RGB
+	// displays. Keep snapshot creation but avoid painting underneath it.
+	bool covered = mw->exit_layer && mw->exit_start && mw->exit_alpha == 65535 &&
+			!mw->format->direct.alphaMask;
 	if (buffered && (mw->exit_layer || timeslice < 1.0f)) {
 		if (!mw->animation_buffer) {
 			Pixmap pix = XCreatePixmap(display, mw->window, mw->width, mw->height, mw->depth);
@@ -1115,7 +1129,7 @@ anime(
 			if (getenv("SKIPPY_PRESENT") && XPresentQueryExtension(display, &mw->present_opcode, &event, &error))
 				mw->present_id = XPresentSelectInput(display, mw->exit_layer ? mw->exit_layer : mw->window, PresentCompleteNotifyMask);
 		}
-		if (!reuse)
+		if (!reuse && !covered)
 			XRenderComposite(display, PictOpSrc, mw->animation_base, None, mw->animation_buffer,
 					0, 0, 0, 0, 0, 0, mw->width, mw->height);
 	} else if (mw->animation_buffer) {
@@ -1158,7 +1172,10 @@ anime(
 			mainwin_map(mw);
 			XSetWindowBackgroundPixmap(display, mw->window, mw->bg_pixmap);
 		}
-		if (mw->exit_start && mw->exit_alpha) {
+		if (covered) {
+			XRenderComposite(display, PictOpSrc, mw->exit_start, None, mw->animation_buffer,
+					0, 0, 0, 0, 0, 0, mw->width, mw->height);
+		} else if (mw->exit_start && mw->exit_alpha) {
 			XRenderColor opacity = {0, 0, 0, mw->exit_alpha};
 			Picture mask = XRenderCreateSolidFill(display, &opacity);
 			XRenderComposite(display, PictOpOver, mw->exit_start, mask, mw->animation_buffer,
@@ -1258,6 +1275,14 @@ static void restore_input_focus(Display *d, ClientWin *chosen)
 	}
 }
 
+static float return_curve(double t)
+{
+	double u = 1.0 - t;
+	double smooth = u*u*(3.0 - 2.0*u);
+	double smoother = u*u*u*(10.0 + u*(6.0*u - 15.0));
+	return (float)(0.65*smooth + 0.35*smoother);
+}
+
 // Keep the interactive windows mapped underneath until the desktop takes over.
 static bool animate_selection(MainWin *mw)
 {
@@ -1312,15 +1337,14 @@ static bool animate_selection(MainWin *mw)
 			wm_activate_window_ewmh(mw->ps, chosen->wid_client);
 			XFlush(d);
 			requested = true;
-			int event, error;
-			if (getenv("SKIPPY_PRESENT") && XPresentQueryExtension(d, &mw->present_opcode, &event, &error)) {
-				mw->frame_pixmap = pix;
-				mw->present_id = XPresentSelectInput(d, mw->exit_layer, PresentCompleteNotifyMask);
-				present_frame(mw);
-				mw->frame_pixmap = None;
-				release_frames(mw);
+			// The cover is already mapped. Wait for XFWM, not a full
+			// display refresh, before capturing the new decorations.
+			const long limit = prep_start + 4000;
+			for (;;) {
+				ready = wm_get_focused(mw->ps) == chosen->wid_client;
+				if (ready || frame_us() >= limit) break;
+				usleep(1000);
 			}
-			ready = wm_get_focused(mw->ps) == chosen->wid_client;
 			if (!ready) {
 				restore_input_focus(d, chosen);
 				ready = wm_get_focused(mw->ps) == chosen->wid_client;
@@ -1329,7 +1353,9 @@ static bool animate_selection(MainWin *mw)
 				fprintf(stderr, "switch under cover %ld us, focused %d\n", frame_us()-prep_start, ready);
 		}
 		XFreePixmap(d, pix);
-		mw->exit_alpha = 65535;
+		// The mapped cover already shows the fully opaque frame.
+		// Start the dissolve on the first rendered frame.
+		mw->exit_alpha = early ? 32767 : 65535;
 	}
 	const long step = lround(1000000.0 / mw->ps->o.animationRefresh);
 	if (getenv("SKIPPY_TIMING")) fprintf(stderr, "reverse start\n");
@@ -1344,7 +1370,7 @@ static bool animate_selection(MainWin *mw)
 	const long original_lead = inspect ? 0 : MIN(33000L, mw->ps->o.animationDuration * 110L);
 	// On a switch, dissolve the labels while the thumbnails are still.
 	// Use a refresh-aligned lead independent of the WM's response time.
-	const long lead = early ? MIN(2 * step, duration / 4) : original_lead;
+	const long lead = early ? MIN(step, duration / 4) : original_lead;
 	const long fade_duration = early ? lead : MIN(83000L, mw->ps->o.animationDuration * 277L);
 	const double activate_at = switching ? 0.35 : 0.72;
 	bool retried = false;
@@ -1386,11 +1412,14 @@ static bool animate_selection(MainWin *mw)
 			if (ready && getenv("SKIPPY_TIMING"))
 				fprintf(stderr, "focus ready at %.2f\n", t);
 		}
-		// Blend cubic and quintic easing, with a gentle start and stop.
-		double u = 1.0 - t;
-		double smooth = u*u*(3.0 - 2.0*u);
-		double smoother = u*u*u*(10.0 + u*(6.0*u - 15.0));
-		anime(mw, order, (float)(0.65*smooth + 0.35*smoother));
+		// During Present's wait, paint the next position into the spare
+		// buffer. A late refresh invalidates the prediction in anime().
+		if (mw->presented && !inspect && t < 1.0 && !mw->exit_alpha) {
+			mw->exit_order = order;
+			mw->next_exit_position = return_curve(MIN(1.0, (double)(elapsed + step) / duration));
+		}
+		anime(mw, order, return_curve(t));
+		mw->exit_order = NULL;
 		if (opacity && ready && t > 0.88) {
 			double fraction = (1.0-t)/0.12;
 			unsigned long alpha = 4294967295.0 * fraction * fraction * (3.0 - 2.0*fraction);
@@ -1938,6 +1967,11 @@ skippy_activate(MainWin *mw, enum layoutmode layout, Window leader)
 	foreach_dlist(mw->clients) {
 		ClientWin *cw = iter->data;
 		check_click(false);
+		// One-shot Expose never displays filtered clients.
+		if (layout == LAYOUTMODE_EXPOSE && !mw->ps->o.runAsDaemon &&
+				!dlist_find(mw->clientondesktop, clientwin_cmp_func, cw) &&
+				!dlist_find(mw->panels, clientwin_cmp_func, cw))
+			continue;
 		clientwin_update3(cw);
 		// clientwin_validate_panel already classified every client.
 		if (cw->paneltype == WINTYPE_PANEL || cw->paneltype == WINTYPE_DESKTOP)
@@ -2705,7 +2739,8 @@ mainloop(session_t *ps, bool activate_on_start) {
 			if (timeout < 0)
 				timeout = 0;
 		}
-		if (animating)
+		// A selection is already queued. Do not sleep before animate_selection.
+		if (animating || die)
 			timeout = 0;
 		poll(r_fd, CARR_LEN(r_fd), timeout);
 		if (r_fd[2].revents & POLLNVAL) r_fd[2].fd = -1;

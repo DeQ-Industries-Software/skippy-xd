@@ -348,6 +348,8 @@ mainwin_reload(session_t *ps, MainWin *mw) {
 	mw->distance = ps->o.distance;
 
 	if (ps->o.updatetooltip) {
+		if (mw->label_font) XftFontClose(ps->dpy, mw->label_font);
+		mw->label_font = NULL;
 		foreach_dlist (mw->clients) {
 			ClientWin *cw = (ClientWin *) iter->data;
 			if (cw->tooltip)
@@ -748,6 +750,7 @@ mainwin_destroy(MainWin *mw) {
 	session_t *ps = mw->ps; 
 
 	// Free all clients associated with this main window
+	if (mw->label_font) XftFontClose(ps->dpy, mw->label_font);
 	dlist_free_with_func(mw->clients, (dlist_free_func) clientwin_destroy);
 
 	dlist_free(mw->clientondesktop);

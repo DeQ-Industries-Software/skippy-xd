@@ -153,7 +153,10 @@ tooltip_create(MainWin *mw) {
 		return 0;
 	}
 	
-	tt->font = XftFontOpenName(ps->dpy, ps->screen, ps->o.tooltip_font);
+	if (!mw->label_font)
+		mw->label_font = XftFontOpenName(ps->dpy, ps->screen, ps->o.tooltip_font);
+	if (mw->label_font)
+		tt->font = XftFontCopy(ps->dpy, mw->label_font);
 	if(! tt->font)
 	{
 		printfef(false, "(): WARNING: Couldn't open Xft font.\n");

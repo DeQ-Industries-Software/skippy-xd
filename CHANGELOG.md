@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.4 · Faster overview and lightweight cube
+
+- Open the overview with fewer X11 requests and fewer full-size image copies. Window labels share a font.
+- Start the return animation sooner after a selection or cancellation. The configured motion duration stays the same.
+- Choose **Workspaces → Lightweight cube** to draw each face as a single rectangle. The original **Cube** keeps its perspective. Both support triple buffering with X11 Present.
+- Keep the capture connection ready between gestures and reuse the repaint interval while preparing the next workspace.
+- Older graphics hardware may still stutter. Try **Slide** if the lightweight cube is uneven.
+
+## 1.1.4 · Mosaico más rápido y cubo ligero
+
+- El mosaico hace menos consultas a X11 y evita copias de imágenes a tamaño completo. Los títulos comparten la fuente.
+- La vuelta empieza antes al elegir una ventana o cancelar el mosaico. Se mantiene la duración configurada del movimiento.
+- En **Escritorios → Cubo ligero**, cada cara se dibuja con un solo rectángulo. **Cubo** conserva la perspectiva original. Ambos admiten triple búfer con X11 Present.
+- Skippy reutiliza la conexión de captura entre gestos y prepara el escritorio de destino mientras se redibujan las ventanas.
+- En equipos antiguos aún puede haber tirones. Si el cubo ligero no va fluido, prueba **Deslizamiento**.
+
 ## 1.1.3 · Animated workspace switching
 
 Hold the assigned mouse button and move to switch workspaces. Reverse direction without releasing to go back. A short click opens the overview.

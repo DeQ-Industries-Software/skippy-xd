@@ -27,8 +27,11 @@ static void cube_face(Display *d,Swipe *s,int face,int start,int end,
         m.matrix[1-v][2]=XDoubleToFixed(mid*(1.-inv));
         m.matrix[2][2]=XDoubleToFixed(1.);
         XRenderSetPictureTransform(d,s->faces[face],&m);
-        XRenderComposite(d,PictOpOver,s->faces[face],mask,s->canvas,0,0,0,0,
-                         v?0:start+x,v?start+x:0,v?s->w:n,v?n:s->h);
+        // The bilinear footprint extends one pixel beyond the image.
+        // Leave two more for rounding the fixed-point transform.
+        int pad=swipePrefs.effect==3?(int)fmax(0.,floor(mid*(1.-l))-3.):0;
+        XRenderComposite(d,PictOpOver,s->faces[face],mask,s->canvas,v?pad:0,v?0:pad,0,0,
+                         v?pad:start+x,v?start+x:pad,v?s->w-2*pad:n,v?n:s->h-2*pad);
     }
     XRenderFreePicture(d,mask);
 }
@@ -51,6 +54,9 @@ static void cube(Display *d,Swipe *s,int entering){
     int near=lround(.5*w*(1.-radius*a));
     int seam=lround(.5*w*(1.+delta*ridge));
     int far=lround(.5*w*(1.+radius*b));
+    // Equal edge heights make each face a single affine rectangle.
+    // Keep the seam and visibility identical, including the warm-up.
+    if(swipePrefs.effect==3)a=b=ridge;
     // Back-facing sides are culled by the span check in cube_face.
     XFillRectangle(d,s->buf,s->gc,0,0,s->w,s->h);
     if(s->dir<0){

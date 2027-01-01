@@ -301,6 +301,13 @@ int skippy_session(int argc, char **argv) {
     Atom activeDesk=XInternAtom(d,"_NET_CURRENT_DESKTOP",False);
     XSelectInput(d,root,SubstructureNotifyMask|PropertyChangeMask);
     warm_shadows(d,root,DisplayWidth(d,DefaultScreen(d)));
+    if(button){
+        capture_display=XOpenDisplay(NULL);
+        if(capture_display){
+            XRenderFindVisualFormat(capture_display,DefaultVisual(capture_display,DefaultScreen(capture_display)));
+            XInternAtom(capture_display,"_NET_CURRENT_DESKTOP",False);
+        }
+    }
     puts("READY");
     fclose(stdout);
     signal(SIGCHLD,SIG_IGN);
@@ -335,6 +342,7 @@ int skippy_session(int argc, char **argv) {
             _exit(1);
         }
     }
+    if(capture_display)XCloseDisplay(capture_display);
     XCloseDisplay(d);
     return 0;
 }

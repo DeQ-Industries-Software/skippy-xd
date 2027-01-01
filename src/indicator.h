@@ -11,33 +11,51 @@ static XcursorImage *workspace_image(int count,int from,int to,double progress){
     XcursorImage *im=XcursorImageCreate(axis.vertical?height:width,axis.vertical?width:height);
     if(!im)return None;
     im->xhot=im->width/2; im->yhot=im->height/2;
-    for(int y=0;y<height;y++)for(int x=0;x<width;x++){
-        double u=(x-width/2)/scale,v=(y-height/2)/scale;
-        double edge=hypot(fmax(0.,fabs(u)-(baseWidth/2-17)),
-                          fmax(0.,fabs(v)-9*(rows-1)))-15.;
-        double body=unit(.5-edge),rim=unit(.5-fabs(edge+.55));
-        double alpha=.79*body+.11*rim;
-        double light=.065*body+.22*rim;
-        // White triangular direction markers, independent of the current dot.
-        double tip=fabs(u)-(baseWidth/2-21);
-        double mark=unit(.5-fmax(-tip,(tip+1.35*fabs(v)-8.)/1.68));
-        int row=(int)lround(v/18.+(rows-1)*.5);
-        if(row>=0 && row<rows){
-            int len=count-row*cols; if(len>cols)len=cols;
-            int col=(int)lround(u/19.+(len-1)*.5);
-            if(col>=0 && col<len){
-                int k=row*cols+col;
-                double r=hypot(u-(col-(len-1)*.5)*19.,v-(row-(rows-1)*.5)*18.);
-                double t=k==from?1.-progress:k==to?progress:0.;
-                if(from==to && from==k)t=1.;
-                double ring=unit(6.-r)*unit(r-3.5);
-                double fill=t>0?unit(5.*sqrt(t)+.5-r):0.;
-                mark=fmax(mark,fmax(ring,fill));
-            }
+    // Cache only the capsule and arrows. The dots are
+    // redrawn over it. Limit storage to a single workspace layout.
+    static XcursorPixel *base;
+    static int oldWidth,oldHeight,oldCount,oldSize,oldAxis;
+    size_t bytes=(size_t)width*height*sizeof(*base);
+    if(!base || oldWidth!=width || oldHeight!=height || oldCount!=count ||
+            oldSize!=swipePrefs.size || oldAxis!=axis.vertical){
+        free(base);
+        base=malloc(bytes);
+        if(!base){XcursorImageDestroy(im);return NULL;}
+        oldWidth=width;oldHeight=height;oldCount=count;
+        oldSize=swipePrefs.size;oldAxis=axis.vertical;
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+            double u=(x-width/2)/scale,v=(y-height/2)/scale;
+            double edge=hypot(fmax(0.,fabs(u)-(baseWidth/2-17)),
+                              fmax(0.,fabs(v)-9*(rows-1)))-15.;
+            double body=unit(.5-edge),rim=unit(.5-fabs(edge+.55));
+            double alpha=.79*body+.11*rim;
+            double light=.065*body+.22*rim;
+            // White triangular direction markers, independent of the current dot.
+            double tip=fabs(u)-(baseWidth/2-21);
+            double mark=unit(.5-fmax(-tip,(tip+1.35*fabs(v)-8.)/1.68));
+            unsigned a=lround(255.*unit(alpha+(1.-alpha)*mark));
+            unsigned white=lround(255.*unit(light+(1.-light)*mark));
+            base[axis.vertical?x*height+y:y*width+x]=(a<<24)|(white*0x010101u);
         }
-        unsigned a=lround(255.*unit(alpha+(1.-alpha)*mark));
-        unsigned white=lround(255.*unit(light+(1.-light)*mark));
-        im->pixels[axis.vertical?x*height+y:y*width+x]=(a<<24)|(white*0x010101u);
+    }
+    memcpy(im->pixels,base,bytes);
+    // Dots are entirely inside the uniform part of the capsule.
+    for(int k=0;k<count;k++){
+        int row=k/cols,col=k%cols,len=count-row*cols;
+        if(len>cols)len=cols;
+        double cx=(col-(len-1)*.5)*19.,cy=(row-(rows-1)*.5)*18.;
+        double t=k==from?(from==to?1.:1.-progress):k==to?progress:0.;
+        double fill=t>0?5.*sqrt(t)+.5:0.;
+        int x0=width/2+(int)floor((cx-6)*scale),x1=width/2+(int)ceil((cx+6)*scale);
+        int y0=height/2+(int)floor((cy-6)*scale),y1=height/2+(int)ceil((cy+6)*scale);
+        for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++){
+            double r=hypot((x-width/2)/scale-cx,(y-height/2)/scale-cy);
+            double mark=fmax(unit(6.-r)*unit(r-3.5),unit(fill-r));
+            if(mark==0.)continue;
+            unsigned a=lround(255.*(.79+(1.-.79)*mark));
+            unsigned white=lround(255.*(.065+(1.-.065)*mark));
+            im->pixels[axis.vertical?x*height+y:y*width+x]=(a<<24)|(white*0x010101u);
+        }
     }
     return im;
 }

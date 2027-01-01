@@ -102,11 +102,12 @@ Orientación|Orientation
 Automática|Automatic
 Horizontal|Horizontal
 Vertical|Vertical
-Doble búfer para el cubo|Double buffering for the cube
+Triple búfer para el cubo|Triple buffering for the cube
 Animación|Animation
 Deslizamiento|Slide
 Cortinilla|Cover
 Cubo|Cube
+Cubo ligero|Lightweight cube
 Doble rebote al llegar al borde|Bounce twice at the edge
 Indicador|Indicator
 Centro de la pantalla|Center of screen

@@ -21,6 +21,7 @@
 #define SKIPPY_MAINWIN_H
 
 struct _mainwin_t {
+	XftFont *label_font;
 	session_t *ps;
 	Visual *visual;
 	Colormap colormap;
@@ -47,6 +48,8 @@ struct _mainwin_t {
 	Picture spare_picture;
 	float staged_position, current_position;
 	bool staged;
+	dlist *exit_order;
+	float next_exit_position;
 	uint64_t refresh_start, refresh_last;
 	GC frame_gc;
 	bool fixed_size;

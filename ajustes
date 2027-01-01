@@ -72,9 +72,9 @@ tr('Iconos y etiquetas'): [
 tr('Escritorios'): [
  ('deq.swipeEnabled',tr('Cambiar de escritorio con el ratón'),bool),
  ('deq.swipeAxis',tr('Orientación'),{'0':tr('Automática'),'1':tr('Horizontal'),'2':tr('Vertical')}),
- ('deq.swipeEffect',tr('Animación'),{'0':tr('Deslizamiento'),'1':tr('Cortinilla'),'2':tr('Cubo')}),
+ ('deq.swipeEffect',tr('Animación'),{'0':tr('Deslizamiento'),'1':tr('Cortinilla'),'2':tr('Cubo'),'3':tr('Cubo ligero')}),
  ('deq.swipeSpeed',tr('Velocidad de la animación (%)'),(50,200)),
- ('deq.swipeBuffer',tr('Doble búfer para el cubo'),bool),
+ ('deq.swipeBuffer',tr('Triple búfer para el cubo'),bool),
  ('deq.swipeBounce',tr('Doble rebote al llegar al borde'),bool),
  ('deq.swipeIndicator',tr('Indicador'),{'2':tr('Centro de la pantalla'),'1':tr('Puntero del ratón'),'0':tr('Oculto')}),
  ('deq.swipeSize',tr('Tamaño del indicador (%)'),(75,200)),
@@ -133,7 +133,7 @@ def active_displays(output):
 
 class Settings(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app,title=tr('Ajustes de Skippy-XD') + ' · DeQ Industries v1.1.3')
+        super().__init__(application=app,title=tr('Ajustes de Skippy-XD') + ' · DeQ Industries v1.1.4')
         self.set_default_size(760,450)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=14,margin=16)
         self.add(box)
@@ -341,7 +341,7 @@ class Settings(Gtk.ApplicationWindow):
         self.commit.set_sensitive(self.dirty)
         enabled = v['deq.swipeEnabled'] == '1'
         self.items['deq.swipeAxis'][0].set_sensitive(enabled)
-        self.items['deq.swipeBuffer'][0].set_sensitive(enabled and v['deq.swipeEffect']=='2')
+        self.items['deq.swipeBuffer'][0].set_sensitive(enabled and v['deq.swipeEffect'] in ('2','3'))
         self.items['deq.swipeBounce'][0].set_sensitive(enabled)
         self.items['deq.swipeEffect'][0].set_sensitive(enabled)
         self.items['deq.swipeSpeed'][0].set_sensitive(enabled)

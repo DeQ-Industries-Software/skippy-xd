@@ -1,6 +1,6 @@
-# Skippy-XD · DeQ Industries · v1.1.3
+# Skippy-XD · DeQ Industries · v1.1.4
 
-[**Leer en castellano**](README.es.md) · [Download v1.1.3](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.3)
+[**Leer en castellano**](README.es.md) · [Download v1.1.4](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4)
 
 See all your windows at a glance on Linux with X11. Open the overview with **a keyboard shortcut of your choice or even a mouse button**. Select a window to switch to it, or return to your original window by pressing **Esc**, clicking the background or using the same shortcut again.
 
@@ -12,11 +12,13 @@ DeQuevedo’s edition adds a smooth return animation, a rounded selection border
 
 [Changelog](CHANGELOG.md) · [Downloads](https://github.com/DeQ-Industries-Software/skippy-xd/releases) · [License](COPYING)
 
+On older machines try **Workspaces → Lightweight cube**. It keeps the rotation but simplifies perspective. If motion is still uneven, try **Slide**. Triple buffering uses the previous double buffering setting and preserves your choice.
+
 ## Switch workspaces with the mouse
 
 Choose **Shortcuts → Mouse → Capture**, press the middle button or a side button, then click **Save**. Use **Startup** to keep it working after login. A quick click opens the overview. Hold the button and move sideways to switch workspaces. Reverse direction without releasing to go back. With two workspaces either direction switches to the other one.
 
-Open **Workspaces** to choose **Cube**, **Slide** or **Cover**. Double bounce is independent of the animation. Cube double buffering prepares the next frame ahead of the monitor refresh. Speed ranges from 50% to 200%. The default is 100%. The 555 ms base time excludes workspace preparation and the optional bounce.
+Open **Workspaces** to choose **Cube**, **Lightweight cube**, **Slide** or **Cover**. Double bounce is independent of the animation. Triple buffering lets both cube modes queue up to two frames ahead with X11 Present. The extra surface uses about 8 MiB at 1080p during the gesture. Speed ranges from 50% to 200%. The default is 100%. The 555 ms base time excludes workspace preparation and the optional bounce.
 
 Choose **Automatic** for a single row or column, or force **Horizontal** or **Vertical**. In a column move up or down. The dots and arrows rotate with the gesture. Choose a centered indicator, a pointer indicator or no indicator. Size ranges from 75% to 200%. Click **Save** and try the next gesture. **Preview** tests the window overview only.
 
@@ -34,14 +36,31 @@ Labels stay above the previews. If a label would overlap a neighboring preview, 
 
 Use an X11 compositor for snapshots and workspace transitions. In XFCE, enable **Window Manager Tweaks → Compositor → Enable display compositing** and configure at least two workspaces under **Settings → Workspaces**.
 
+## CachyOS · x86_64
+
+Download `skippy-xd-deq-1.1.4-1-x86_64.pkg.tar.zst` and `SHA256SUMS.release` from [v1.1.4](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4). Open a terminal in that folder. Run each line separately and stop if verification fails.
+
+```bash
+grep '  skippy-xd-deq-1.1.4-1-x86_64.pkg.tar.zst$' SHA256SUMS.release | sha256sum -c -
+sudo pacman -U ./skippy-xd-deq-1.1.4-1-x86_64.pkg.tar.zst
+skippy-xd-deq-settings
+```
+
+Log out and back in after upgrading. To **build a local package**, download `PKGBUILD` and `SHA256SUMS.release` into an empty folder. Review the build recipe and run these commands. Only the first command uses sudo.
+
+```bash
+sudo pacman -S --needed base-devel
+grep '  PKGBUILD$' SHA256SUMS.release | sha256sum -c - && makepkg -si
+```
+
 ## Ubuntu 24.04 or Xubuntu 24.04 on amd64 · Install without compiling
 
-Download `skippy-xd-deq_1.1.3_amd64.deb` and `SHA256SUMS.release` from [Releases](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.3). Open a terminal in the download folder. Run each line separately and stop if a check fails.
+Download `skippy-xd-deq_1.1.4_amd64.deb` and `SHA256SUMS.release` from [Releases](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4). Open a terminal in the download folder. Run each line separately and stop if a check fails.
 
 ```bash
 dpkg --print-architecture
-grep '  skippy-xd-deq_1.1.3_amd64.deb$' SHA256SUMS.release | sha256sum -c -
-sudo apt install ./skippy-xd-deq_1.1.3_amd64.deb
+grep '  skippy-xd-deq_1.1.4_amd64.deb$' SHA256SUMS.release | sha256sum -c -
+sudo apt install ./skippy-xd-deq_1.1.4_amd64.deb
 skippy-xd-deq-settings
 ```
 
@@ -64,14 +83,14 @@ sudo apt-get install -y git build-essential meson ninja-build pkg-config util-li
 sudo pacman -S --needed git base-devel meson ninja pkgconf util-linux libx11 libxcb libxcursor libxcomposite libxdamage libxext libxfixes libxft libxinerama libxrender libxpresent libxrandr xorg-xrandr libjpeg-turbo libpng giflib zlib python-gobject gtk3 xfconf
 ```
 
-## 2. Build v1.1.3 on a new machine
+## 2. Build v1.1.4 on a new machine
 
 Open a terminal in your desktop session and run these commands as a regular user. Choose a fresh installation directory.
 
 ```bash
 mkdir -p ~/.local/opt
-git clone --branch v1.1.3 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.3
-cd ~/.local/opt/skippy-v1.1.3
+git clone --branch v1.1.4 --depth 1 https://github.com/DeQ-Industries-Software/skippy-xd.git ~/.local/opt/skippy-v1.1.4
+cd ~/.local/opt/skippy-v1.1.4
 sha256sum --quiet -c SHA256SUMS
 ./compilar
 ./instalar-menu
@@ -82,13 +101,13 @@ A successful checksum check is silent. If the folder already exists, use a fresh
 
 ### Rebuild offline
 
-Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.3) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
+Keep the [release archive and its SHA-256 checksum](https://github.com/DeQ-Industries-Software/skippy-xd/releases/tag/v1.1.4) alongside your personal settings backup. Once the dependencies are installed, you can rebuild offline. To use the archive instead of cloning the repository, run these commands from the directory containing both files.
 
 ```bash
-sha256sum -c skippy-deq-v1.1.3.tar.gz.sha256
+sha256sum -c skippy-deq-v1.1.4.tar.gz.sha256
 mkdir -p ~/.local/opt
-tar -xzf skippy-deq-v1.1.3.tar.gz -C ~/.local/opt
-cd ~/.local/opt/skippy-deq-v1.1.3
+tar -xzf skippy-deq-v1.1.4.tar.gz -C ~/.local/opt
+cd ~/.local/opt/skippy-deq-v1.1.4
 ./compilar
 ./instalar-menu
 ./iniciar
@@ -163,7 +182,7 @@ Skippy uses XPresent when available. Run `SKIPPY_TIMING=1 ./iniciar 2>timing.log
 - **No overview**. Run `echo "$XDG_SESSION_TYPE"` and check for `x11`. From the source folder run `./iniciar` in Terminal to see errors.
 - **No workspace motion**. Check compositing, the number of workspaces, the assigned button and the **Workspaces** switch. Save changes. A keyboard shortcut opens the overview only.
 - **Missing dependency**. Rerun the dependency block for your distribution and run `./compilar` again.
-- **Wrong settings panel**. Launch `./ajustes` from the directory you just built or `skippy-xd-deq-settings` for the package. Check for v1.1.3 in its title.
+- **Wrong settings panel**. Launch `./ajustes` from the directory you just built or `skippy-xd-deq-settings` for the package. Check for v1.1.4 in its title.
 
 ## Layout benchmark
 
@@ -171,6 +190,6 @@ Run `./bench/run` from the project directory on Linux with GCC and the build dep
 
 ## Credits and license
 
-Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.3. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
+Based on [felixfung/skippy-xd at 455b3eb](https://github.com/felixfung/skippy-xd/commit/455b3ebcdfd67a2fa1d0315a68c547e3bfa3b2bd). The DeQ Industries release number is v1.1.4. The file `version.txt` retains the upstream version. This edition preserves the original copyright notices and [GNU GPL license](COPYING).
 
 Changes cover rendering, timing, focus management, thumbnails, labels, selection, filtering and startup. The source archive builds with Meson and contains no binaries or third-party packaging recipes.
