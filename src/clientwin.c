@@ -215,7 +215,7 @@ clientwin_check_group_leader_func(dlist *l, void *data)
 }
 
 ClientWin *
-clientwin_create(MainWin *mw, Window client) {
+clientwin_create(MainWin *mw, Window client, Window frame) {
 	session_t *ps = mw->ps;
 	ClientWin *cw = NULL;
 
@@ -235,7 +235,7 @@ clientwin_create(MainWin *mw, Window client) {
 	cw->cpixmap = None;
 
 	if (ps->o.includeFrame)
-		cw->src.window = wm_find_frame(ps, client);
+		cw->src.window = frame ? frame : wm_find_frame(ps, client);
 	if (!cw->src.window)
 		cw->src.window = client;
 	cw->mini.format = mw->format;
@@ -349,6 +349,38 @@ clientwin_update(ClientWin *cw) {
 	return true;
 }
 
+static void load_icons(ClientWin *cw)
+{
+	session_t *ps = cw->mainwin->ps;
+	// Get window icon
+	if (cw->icon_pict)
+		free_pictw(ps, &cw->icon_pict);
+	cw->icon_pict = simg_load_icon(ps, cw->wid_client, ps->o.iconSize);
+	// Fetch and scale a shared icon just once when both sizes match.
+	// Keep distinct fallback images and independent picture lifetimes.
+	if (cw->icon_pict_filler)
+		free_pictw(ps, &cw->icon_pict_filler);
+	if (ps->o.iconSize == ps->o.fillerIconSize)
+		cw->icon_pict_filler = clone_pictw(ps, cw->icon_pict);
+	else
+		cw->icon_pict_filler = simg_load_icon(ps, cw->wid_client, ps->o.fillerIconSize);
+	if (!cw->icon_pict && ps->o.iconDefault)
+		cw->icon_pict = clone_pictw(ps, ps->o.iconDefault);
+	if (!cw->icon_pict_filler && ps->o.iconFiller)
+		cw->icon_pict_filler = clone_pictw(ps, ps->o.iconFiller);
+
+}
+
+void clientwin_finish_icon(ClientWin *cw)
+{
+	if (!cw->icon_pending) return;
+	cw->icon_pending = false;
+	session_t *ps = cw->mainwin->ps;
+	if (ps->o.clientDisplayModes[0] != CLIDISP_THUMBNAIL_ICON) return;
+	load_icons(cw);
+	cw->mode = clientwin_get_disp_mode(ps, cw, !cw->zombie);
+}
+
 bool
 clientwin_update3(ClientWin *cw) {
 	session_t *ps = cw->mainwin->ps;
@@ -356,7 +388,11 @@ clientwin_update3(ClientWin *cw) {
 	clientwin_free_res2(ps, cw);
 
 	XWindowAttributes wattr = { };
-	XGetWindowAttributes(ps->dpy, cw->src.window, &wattr);
+	if (cw->visible_visual) {
+		wattr.visual = cw->visible_visual;
+		wattr.map_state = IsViewable;
+		cw->visible_visual = NULL;
+	} else XGetWindowAttributes(ps->dpy, cw->src.window, &wattr);
 	bool isViewable = wattr.map_state == IsViewable;
 
 	cw->zombie = !isViewable;
@@ -419,22 +455,12 @@ clientwin_update3(ClientWin *cw) {
 		}
 	}
 
-	// Get window icon
-	if (cw->icon_pict)
-		free_pictw(ps, &cw->icon_pict);
-	cw->icon_pict = simg_load_icon(ps, cw->wid_client, ps->o.iconSize);
-	// Fetch and scale a shared icon just once when both sizes match.
-	// Keep distinct fallback images and independent picture lifetimes.
-	if (cw->icon_pict_filler)
-		free_pictw(ps, &cw->icon_pict_filler);
-	if (ps->o.iconSize == ps->o.fillerIconSize)
-		cw->icon_pict_filler = clone_pictw(ps, cw->icon_pict);
-	else
-		cw->icon_pict_filler = simg_load_icon(ps, cw->wid_client, ps->o.fillerIconSize);
-	if (!cw->icon_pict && ps->o.iconDefault)
-		cw->icon_pict = clone_pictw(ps, ps->o.iconDefault);
-	if (!cw->icon_pict_filler && ps->o.iconFiller)
-		cw->icon_pict_filler = clone_pictw(ps, ps->o.iconFiller);
+	// Visible thumbnails do not draw icons until the interactive mosaic.
+	cw->icon_pending = isViewable && cw->origin && cw->paneltype == WINTYPE_WINDOW &&
+			!cw->mainwin->mapped && !ps->o.runAsDaemon && ps->o.pseudoTrans &&
+			ps->o.mode == PROGMODE_EXPOSE && ps->o.animationDuration > 0 &&
+			getenv("SKIPPY_PRESENT");
+	if (!cw->icon_pending) load_icons(cw);
 
 	// modes are CLIDISP_THUMBNAIL_ICON, CLIDISP_THUMBNAIL, CLIDISP_ZOMBIE,
 	// CLIDISP_ZOMBIE_ICON, CLIDISP_ICON, CLIDISP_FILLED, CLIDISP_NONE
@@ -1167,6 +1193,7 @@ clientwin_move(ClientWin *cw, float f, int x, int y, float timeslice)
 
 void
 clientwin_map(ClientWin *cw) {
+	clientwin_finish_icon(cw);
 	session_t *ps = cw->mainwin->ps;
 	free_picture(ps, &cw->snapshot);
 	
@@ -1188,7 +1215,7 @@ clientwin_map(ClientWin *cw) {
 	cw->mapped = true;
 
 	if (ps->o.tooltip_show && ps->o.mode != PROGMODE_PAGING
-			&& cw->paneltype == WINTYPE_WINDOW)
+			&& cw->paneltype == WINTYPE_WINDOW && cw->tooltip && !cw->tooltip->text)
 		clientwin_tooltip(cw);
 }
 
@@ -1253,8 +1280,10 @@ clientwin_tooltip(ClientWin *cw) {
 				XGetClassHint(ps->dpy, cw->wid_client, hints);
 				if (hints->res_class)
 					label = (unsigned char*)hints->res_class;
-				else if (hints->res_name)
+				else if (hints->res_name) {
 					label = (unsigned char*)hints->res_name;
+					hints->res_name = NULL;
+				}
 
 				len = (!label) ? 0 : strlen((char*)label);
 

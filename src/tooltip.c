@@ -18,6 +18,8 @@
  */
 
 #include "skippy.h"
+#include <X11/extensions/shape.h>
+#include <math.h>
 
 void
 tooltip_destroy(Tooltip *tt)
@@ -177,6 +179,25 @@ tooltip_create(MainWin *mw) {
 	return tt;
 }
 
+// Use the same pixel-centred curve for the window shape and its inset.
+// A real bounding shape also works on opaque, non-composited X11 screens.
+enum { LABEL_RADIUS = 7, LABEL_ROWS = 2 * LABEL_RADIUS + 1 };
+
+static int label_rows(Tooltip *tt, int inset, XRectangle *rows)
+{
+	int w = tt->width - 2*inset, h = tt->height - 2*inset;
+	int r = MIN(LABEL_RADIUS - inset, MIN(w,h)/2);
+	int n = 0;
+	for (int y = 0; y < r; ++y) {
+		double dy = r - y - 0.5;
+		int x = (int)lround(r - sqrt(r*r - dy*dy));
+		rows[n++] = (XRectangle){inset+x, inset+y, w-2*x, 1};
+		rows[n++] = (XRectangle){inset+x, inset+h-1-y, w-2*x, 1};
+	}
+	if (h > 2*r) rows[n++] = (XRectangle){inset, inset+r, w, h-2*r};
+	return n;
+}
+
 void
 tooltip_map(Tooltip *tt, ClientWin *cw, FcChar8 *text, int len)
 {
@@ -199,7 +220,7 @@ tooltip_map(Tooltip *tt, ClientWin *cw, FcChar8 *text, int len)
 		XftTextExtentsUtf8(ps->dpy, tt->font, text, len, &tt->extents);
 	}
 
-	tt->width = tt->extents.width + 8;
+	tt->width = tt->extents.width + 14;
 	tt->height = tt->font_height + 5;
 		Pixmap pixels = XCreatePixmap(ps->dpy, tt->window, tt->width, tt->height, tt->mainwin->depth);
 	XftDrawChange(tt->draw, pixels);
@@ -207,7 +228,11 @@ tooltip_map(Tooltip *tt, ClientWin *cw, FcChar8 *text, int len)
 	tt->pixels = pixels;
 	tt->valid = false;
 	XResizeWindow(ps->dpy, tt->window, tt->width, tt->height);
-	tooltip_move(tt, cw);
+	XRectangle shape[LABEL_ROWS];
+	int count = label_rows(tt, 0, shape);
+	XShapeCombineRectangles(ps->dpy, tt->window, ShapeBounding, 0, 0,
+			shape, count, ShapeSet, Unsorted);
+	if (!tt->mainwin->animation_buffer) tooltip_move(tt, cw);
 	
 	if(tt->text)
 		free(tt->text);
@@ -218,7 +243,7 @@ tooltip_map(Tooltip *tt, ClientWin *cw, FcChar8 *text, int len)
 	tt->text_len = len;
 	
 	tooltip_draw(tt, ps->o.multiselect ? cw->multiselect : cw->focused);
-	mainwin_show_child(tt->mainwin, tt->window);
+	if (!tt->mainwin->animation_buffer) mainwin_show_child(tt->mainwin, tt->window);
 }
 
 void
@@ -276,17 +301,15 @@ tooltip_draw(Tooltip *tt, bool focused)
 	XRenderFillRectangle(dpy, PictOpSrc, XftDrawPicture(tt->draw), &clear,
 			0, 0, tt->width, tt->height);
 
-	XftDrawRect(tt->draw, &tt->border, 0, 0, tt->width, 1);
-	XftDrawRect(tt->draw, &tt->border, 0, 1, 1, tt->height - 2);
-	XftDrawRect(tt->draw, &tt->border, 0, tt->height - 1, tt->width, 1);
-	XftDrawRect(tt->draw, &tt->border, tt->width - 1, 1, 1, tt->height - 2);
+	XRectangle inside[LABEL_ROWS];
+	int count = label_rows(tt, 1, inside);
+	Picture dst = XftDrawPicture(tt->draw);
+	XftDrawRect(tt->draw, &tt->border, 0, 0, tt->width, tt->height);
+	XRenderFillRectangles(dpy, PictOpSrc, dst, &clear, inside, count);
+	XRenderColor *fill = focused ? &tt->backgroundHighlight.color : &tt->background.color;
+	XRenderFillRectangles(dpy, PictOpOver, dst, fill, inside, count);
 
-	if (focused)
-		XftDrawRect(tt->draw, &tt->backgroundHighlight, 1, 1, tt->width - 2, tt->height - 2);
-	else
-		XftDrawRect(tt->draw, &tt->background, 1, 1, tt->width - 2, tt->height - 2);
-
-	int base_x = 4;
+	int base_x = 7;
 	int base_y = 1 + tt->extents.y + (tt->font_height - tt->extents.y)/2;
 
 	if (tt->outline.pixel != None) {

@@ -54,7 +54,7 @@ static void read_swipe_preferences(void){
         if(!strcmp(key,"swipeEffect") && v>=0 && v<=3)swipePrefs.effect=v;
         if(!strcmp(key,"swipeAxis") && v>=0 && v<=2)swipePrefs.orientation=v;
         if(!strcmp(key,"swipeBuffer") && (v==0 || v==1))swipePrefs.buffered=v;
-        if(!strcmp(key,"swipeSpeed") && v>=50 && v<=200)swipePrefs.speed=v;
+        if(!strcmp(key,"swipeSpeed"))swipePrefs.speed=v<50?50:v>120?120:(int)v;
         if(!strcmp(key,"swipeSize") && v>=75 && v<=200)swipePrefs.size=v;
     }
     fclose(file);

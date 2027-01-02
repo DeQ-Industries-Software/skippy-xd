@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.6 · Faster overview and rounded labels
+
+- With a mouse shortcut enabled, Skippy opens the X11 connection and loads the label font before you press the button. It still checks the current windows when you press.
+- Skippy groups X11 queries and reuses the Cosmos layout when the screen, spacing and ordered window rectangles match. This session cache holds coordinates and sizes only.
+- During the opening animation, Skippy uses time between refreshes to prepare icons and labels. It adjusts the work to the time available before the next refresh.
+- Window and application names now have rounded backgrounds and extra horizontal padding.
+- In **Workspaces**, use the animation speed slider from 50% to 120% in one-point steps. The default is 100%. Older settings above 120% run at 120%. This control leaves the overview duration unchanged.
+
+## 1.1.6 · Apertura más rápida y títulos redondeados
+
+- Con un botón del ratón asignado, Skippy abre la conexión X11 y carga la fuente de los títulos antes de la pulsación. Al pulsar, comprueba qué ventanas hay en ese momento.
+- Skippy agrupa las consultas a X11 y reutiliza la distribución Cosmos si coinciden la pantalla, la separación y la geometría de las ventanas en el mismo orden. Esta caché de sesión solo guarda posiciones y tamaños.
+- Durante la apertura, Skippy prepara los iconos y títulos entre fotogramas según el tiempo disponible hasta el siguiente refresco.
+- Los nombres de las ventanas y aplicaciones tienen un fondo con esquinas redondeadas y más margen lateral.
+- En **Escritorios**, el deslizador permite ajustar la velocidad del cambio de escritorio del 50 al 120 % en pasos de un punto. El valor predeterminado es el 100 %. Los valores antiguos superiores al 120 % se limitan al 120 %. La duración del mosaico sigue siendo independiente.
+
 ## 1.1.5 · Minimized previews and older CPUs
 
 - The launcher starts the in-memory X11 snapshot cache even without a mouse shortcut. The overview checks both the listener and the independent cache for the last visible image.

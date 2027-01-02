@@ -19,11 +19,14 @@
 
 #include "skippy.h"
 #include <errno.h>
+#include <X11/Xlib-xcb.h>
 #include <locale.h>
 #include <getopt.h>
 #include <strings.h>
 #include <limits.h>
 #include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <libgen.h>
 #include <dirent.h>
@@ -856,6 +859,32 @@ static bool present_frame(MainWin *mw)
 	}
 	XFlush(d);
 	stage_next(mw);
+	// The frame is already queued. Use a short slice of the Present wait
+	// to fetch icons. Mapping handles any remainder or a missing Present.
+	if (!mw->exit_layer && !mw->transition_cover && mw->refresh_last) {
+		// Leave room for the next submission. Never hold the first Present
+		// notification up with synchronous icon or glyph requests.
+		long now = frame_us();
+		long interval = lround(1000000.0 / mw->ps->o.animationRefresh);
+		long remaining = (long)mw->refresh_last + interval - now;
+		if (remaining > interval || remaining < -interval) remaining = interval / 2;
+		long limit = now + MIN(2200L, (remaining - 1500L) / 3);
+		foreach_dlist (mw->clientondesktop) {
+			ClientWin *cw = iter->data;
+			if (frame_us() >= limit) break;
+			if (cw->icon_pending) clientwin_finish_icon(cw);
+			else if (mw->animation_buffer && cw->tooltip && !cw->tooltip->text &&
+					cw->paneltype == WINTYPE_WINDOW && cw->mode && mw->ps->o.tooltip_show &&
+					mw->ps->o.mode == PROGMODE_EXPOSE && !mw->ps->o.runAsDaemon) {
+				// Prepare glyphs offscreen at the exact final width. Placement
+				// waits until every preview has its final coordinates.
+				int width = cw->mini.width;
+				cw->mini.width = cw->src.width * mw->multiplier;
+				clientwin_tooltip(cw);
+				cw->mini.width = width;
+			} else continue;
+		}
+	}
 	// The first reverse fence also waits for all full-size snapshots.
 	// Allow that one batch extra time before abandoning Present.
 	const bool capture = mw->exit_layer && mw->exit_start && !mw->refresh_start;
@@ -903,25 +932,45 @@ static void cache_opaque_core(MainWin *mw)
 {
 	Display *d = mw->ps->dpy;
 	Atom atom = XInternAtom(d, "_NET_WM_OPAQUE_REGION", True);
+	// Queue geometry and opacity queries together, then drain every reply.
+	struct query {
+		ClientWin *cw;
+		xcb_get_property_cookie_t prop;
+		xcb_translate_coordinates_cookie_t pos;
+	};
+	xcb_connection_t *c = XGetXCBConnection(d);
+	struct query *q = calloc(dlist_len(mw->clientondesktop), sizeof(*q));
+	size_t n = 0;
 	foreach_dlist (mw->clientondesktop) {
 		ClientWin *cw = iter->data;
 		cw->opaque_core = (XRectangle){0};
-		if (!atom || cw->zombie || !cw->origin ||
+		if (!atom || !c || !q || cw->zombie || !cw->origin ||
 				(cw->mode != CLIDISP_THUMBNAIL && cw->mode != CLIDISP_THUMBNAIL_ICON)) continue;
-		winprop_t p = wid_get_prop(mw->ps, cw->wid_client, atom, 5, XA_CARDINAL, 32);
-		if (p.nitems == 4 && p.format == 32) {
-			int dx = 0, dy = 0;
-			Window child;
-			bool ok = cw->src.window == cw->wid_client ||
-					XTranslateCoordinates(d, cw->wid_client, cw->src.window, 0, 0, &dx, &dy, &child);
-			long x = dx + p.data32[0], y = dy + p.data32[1];
-			long w = p.data32[2], h = p.data32[3];
-			if (ok && x >= 0 && y >= 0 && w > 0 && h > 0 &&
-					x + w <= cw->src.width && y + h <= cw->src.height)
-				cw->opaque_core = (XRectangle){x, y, w, h};
-		}
-		free_winprop(&p);
+		q[n].cw = cw;
+		q[n].prop = xcb_get_property(c, 0, cw->wid_client, atom, XA_CARDINAL, 0, 5);
+		if (cw->src.window != cw->wid_client)
+			q[n].pos = xcb_translate_coordinates(c, cw->wid_client, cw->src.window, 0, 0);
+		n++;
 	}
+	for (size_t i = 0; i < n; i++) {
+		ClientWin *cw = q[i].cw;
+		bool same = cw->src.window == cw->wid_client;
+		xcb_get_property_reply_t *p = xcb_get_property_reply(c, q[i].prop, NULL);
+		xcb_translate_coordinates_reply_t *pos = same ? NULL :
+			xcb_translate_coordinates_reply(c, q[i].pos, NULL);
+		if ((same || (pos && pos->same_screen)) && p && p->type == XA_CARDINAL &&
+				p->format == 32 && p->value_len == 4 && !p->bytes_after) {
+			uint32_t *r = xcb_get_property_value(p);
+			int64_t x = (int32_t)r[0] + (int64_t)(pos ? pos->dst_x : 0);
+			int64_t y = (int32_t)r[1] + (int64_t)(pos ? pos->dst_y : 0);
+			if (x >= 0 && y >= 0 && x <= SHRT_MAX && y <= SHRT_MAX &&
+					r[2] && r[3] && x+r[2] <= cw->src.width && y+r[3] <= cw->src.height)
+				cw->opaque_core = (XRectangle){x, y, r[2], r[3]};
+		}
+		free(pos);
+		free(p);
+	}
+	free(q);
 }
 
 // Exclude only the interiors covered by higher layers. Keep two pixels
@@ -1441,6 +1490,67 @@ static bool animate_selection(MainWin *mw)
 	return ready;
 }
 
+// Walk all frame hierarchies breadth first. Fall back to the ordinary
+// lookup for clients that disappear or are reparented during discovery.
+struct frame_query {
+	Window id;
+	xcb_query_tree_cookie_t cookie;
+	bool done;
+};
+
+static struct frame_query *query_frames(MainWin *mw, dlist *stack)
+{
+	if (!stack || !mw->ps->o.includeFrame || mw->clients) return NULL;
+	xcb_connection_t *c = XGetXCBConnection(mw->ps->dpy);
+	size_t n = dlist_len(stack), i = 0;
+	struct frame_query *q = calloc(n, sizeof(*q));
+	if (!q || !c) { free(q); return NULL; }
+	foreach_dlist (stack) q[i++].id = (Window)iter->data;
+	for (int depth = 0; depth < 8; depth++) {
+		bool more = false;
+		for (i = 0; i < n; i++)
+			if (!q[i].done) q[i].cookie = xcb_query_tree(c, q[i].id);
+		for (i = 0; i < n; i++) {
+			if (q[i].done) continue;
+			xcb_query_tree_reply_t *r = xcb_query_tree_reply(c, q[i].cookie, NULL);
+			if (!r || !r->parent) q[i].id = None;
+			else if (r->parent == mw->ps->root) q[i].done = true;
+			else { q[i].id = r->parent; more = true; }
+			if (!q[i].id) q[i].done = true;
+			free(r);
+		}
+		if (!more) break;
+	}
+	return q;
+}
+
+static void update_geometry(MainWin *mw)
+{
+	xcb_connection_t *c = XGetXCBConnection(mw->ps->dpy);
+	xcb_get_geometry_cookie_t *q = c && mw->ps->o.includeFrame ?
+		calloc(dlist_len(mw->clients), sizeof(*q)) : NULL;
+	size_t i = 0;
+	if (q) {
+		foreach_dlist (mw->clients) {
+			ClientWin *cw = iter->data;
+			q[i++] = xcb_get_geometry(c, cw->src.window);
+		}
+	}
+	i = 0;
+	foreach_dlist (mw->clients) {
+		ClientWin *cw = iter->data;
+		xcb_get_geometry_reply_t *r = q ? xcb_get_geometry_reply(c, q[i++], NULL) : NULL;
+		if (r && r->root == mw->ps->root && r->width && r->height) {
+			cw->x = cw->src0.x = cw->src.x = r->x;
+			cw->y = cw->src0.y = cw->src.y = r->y;
+			cw->src0.width = cw->src.width = r->width;
+			cw->src0.height = cw->src.height = r->height;
+		} else clientwin_update(cw);
+		free(r);
+	}
+	free(q);
+}
+
 static void
 count_clients(MainWin *mw)
 {
@@ -1470,10 +1580,15 @@ count_clients(MainWin *mw)
 	// yes, it is O(n^2) complexity
 	dlist *new_clients = NULL;
 
+	struct frame_query *frames = query_frames(mw, stack);
+	size_t index = 0;
 	foreach_dlist (stack) {
+		Window frame = frames && frames[index].done ? frames[index].id : None;
+		index++;
+		if ((Window)iter->data == mw->window) continue;
 		dlist *insert_point = dlist_find(mw->clients, clientwin_cmp_func, iter->data);
 		if (!insert_point && ((Window) iter->data) != mw->window) {
-			ClientWin *cw = clientwin_create(mw, (Window)iter->data);
+			ClientWin *cw = clientwin_create(mw, (Window)iter->data, frame);
 			if (!cw) continue;
 			new_clients = dlist_add(new_clients, cw);
 		}
@@ -1483,6 +1598,7 @@ count_clients(MainWin *mw)
 		}
 	}
 
+	free(frames);
 	dlist_free(stack);
 	dlist_free(mw->clients);
 	mw->clients = dlist_first(new_clients);
@@ -1493,10 +1609,7 @@ count_and_filter_clients(MainWin *mw)
 {
 	count_clients(mw);
 
-	foreach_dlist (mw->clients) {
-		ClientWin *cw = iter->data;
-		clientwin_update(cw);
-	}
+	update_geometry(mw);
 
 	// update mw->clientondesktop
 	long desktop = wm_get_current_desktop(mw->ps);
@@ -1891,7 +2004,7 @@ init_paging_layout(MainWin *mw, enum layoutmode layout, Window leader)
 			else
 				mw->desktopwins = dlist_add(mw->desktopwins, (void*)desktopwin);
 
-			ClientWin *cw = clientwin_create(mw, desktopwin);
+			ClientWin *cw = clientwin_create(mw, desktopwin, None);
 			if (!cw) {
 				printfef(true, "(): X11 window creation failed");
 				exit(1);
@@ -2006,6 +2119,40 @@ desktopwin_map(ClientWin *cw)
 		clientwin_tooltip(cw);
 }
 
+// Batch the viewability queries for one-shot Expose. For hidden clients
+// retain XGetWindowAttributes so the cached frame dimensions are checked.
+static void prefetch_visible(MainWin *mw)
+{
+	xcb_connection_t *c = XGetXCBConnection(mw->ps->dpy);
+	if (!c || !mw->clientondesktop) return;
+	xcb_get_window_attributes_cookie_t *q = calloc(dlist_len(mw->clientondesktop), sizeof(*q));
+	if (!q) return;
+	size_t i = 0;
+	foreach_dlist (mw->clientondesktop) {
+		ClientWin *cw = iter->data;
+		q[i++] = xcb_get_window_attributes(c, cw->src.window);
+	}
+	Screen *screen = ScreenOfDisplay(mw->ps->dpy, mw->ps->screen);
+	i = 0;
+	foreach_dlist (mw->clientondesktop) {
+		ClientWin *cw = iter->data;
+		xcb_get_window_attributes_reply_t *r = xcb_get_window_attributes_reply(c, q[i++], NULL);
+		if (r && r->map_state == XCB_MAP_STATE_VIEWABLE) {
+			for (int k = 0; k < screen->ndepths && !cw->visible_visual; ++k) {
+				Depth *depth = &screen->depths[k];
+				for (int j = 0; j < depth->nvisuals; ++j) {
+					if (depth->visuals[j].visualid == r->visual) {
+						cw->visible_visual = &depth->visuals[j];
+						break;
+					}
+				}
+			}
+		}
+		free(r);
+	}
+	free(q);
+}
+
 static void
 skippy_activate(MainWin *mw, enum layoutmode layout, Window leader)
 {
@@ -2015,6 +2162,8 @@ skippy_activate(MainWin *mw, enum layoutmode layout, Window leader)
 	mw->client_to_focus = NULL;
 
 	count_and_filter_clients(mw);
+	if (layout == LAYOUTMODE_EXPOSE && !mw->ps->o.runAsDaemon)
+		prefetch_visible(mw);
 	foreach_dlist(mw->clients) {
 		ClientWin *cw = iter->data;
 		check_click(false);
@@ -3839,7 +3988,8 @@ int main(int argc, char *argv[]) {
         return skippy_session(argc, argv);
     }
 	launch_us = frame_us();
-    preparing_click = getenv("SKIPPY_PREPARE_FD7") != NULL;
+    bool standby = getenv("SKIPPY_STANDBY") != NULL;
+    preparing_click = !standby && getenv("SKIPPY_PREPARE_FD7") != NULL;
     check_click(false);
 	session_t *ps = NULL;
 	int ret = RET_SUCCESS;
@@ -3962,9 +4112,65 @@ int main(int argc, char *argv[]) {
 		goto main_end; */
 	}
 
+	// Keep only display and configuration state warm. Do not redirect
+	// clients, subscribe to root events or hold the toggle lock while idle.
+	XftFont *warm_font = NULL;
+	if (standby) {
+		struct stat before, after;
+		bool saved = ps->o.config_path && !stat(ps->o.config_path, &before);
+		// Resolve the font before a press, retaining the exact face for all labels.
+		if (ps->o.tooltip_show && ps->o.tooltip_font)
+			warm_font = XftFontOpenName(dpy, ps->screen, ps->o.tooltip_font);
+		if (getenv("SKIPPY_COMPOSITE"))
+			XInternAtom(dpy, "_NET_WM_BYPASS_COMPOSITOR", False);
+		// Prime the compositor's scaled copy path on private scratch pixels.
+		int opcode, event, error;
+		if (getenv("SKIPPY_PRESENT") && XPresentQueryExtension(dpy, &opcode, &event, &error)) {
+			XRenderPictFormat *fmt = XRenderFindVisualFormat(dpy, DefaultVisual(dpy, ps->screen));
+			if (fmt) {
+				Pixmap src = XCreatePixmap(dpy, ps->root, 128, 128, fmt->depth);
+				Pixmap dst = XCreatePixmap(dpy, ps->root, 96, 96, fmt->depth);
+				Picture in = XRenderCreatePicture(dpy, src, fmt, 0, NULL);
+				Picture out = XRenderCreatePicture(dpy, dst, fmt, 0, NULL);
+				XRenderColor color = {32768, 32768, 32768, 65535};
+				XRenderFillRectangle(dpy, PictOpSrc, in, &color, 0, 0, 128, 128);
+				XTransform t = {.matrix = {{87381,0,0},{0,87381,0},{0,0,65536}}};
+				XRenderSetPictureFilter(dpy, in, FilterBilinear, NULL, 0);
+				XRenderSetPictureTransform(dpy, in, &t);
+				XRenderComposite(dpy, PictOpOver, in, None, out, 0,0,0,0,0,0,96,96);
+				XRenderFreePicture(dpy, in);
+				XRenderFreePicture(dpy, out);
+				XFreePixmap(dpy, src);
+				XFreePixmap(dpy, dst);
+			}
+		}
+		XSync(dpy, False);
+		char command;
+		if (read(7, &command, 1) != 1 || command != 'p') _exit(0);
+		launch_us = frame_us();
+		if (flock(8, LOCK_EX | LOCK_NB)) _exit(0);
+		const char *fifo = getenv("SKIPPY_WAKE_FIFO");
+		int fd = fifo ? open(fifo, O_RDWR) : -1;
+		if (fd < 0 || dup2(fd, 9) < 0) _exit(1);
+		if (fd != 9) close(fd);
+		unsetenv("SKIPPY_STANDBY");
+		if (!saved || stat(ps->o.config_path, &after) ||
+				before.st_ino != after.st_ino || before.st_mtim.tv_sec != after.st_mtim.tv_sec ||
+				before.st_mtim.tv_nsec != after.st_mtim.tv_nsec) {
+			execv(argv[0], argv);
+			_exit(1);
+		}
+		preparing_click = true;
+		gettimeofday(&ps->time_start, NULL);
+	}
+
 	// Main branch
 	check_click(false);
     MainWin *mw = mainwin_create(ps);
+	if (warm_font) {
+		if (mw && !mw->label_font) mw->label_font = warm_font;
+		else XftFontClose(dpy, warm_font);
+	}
 	if (!mw) {
 		printfef(true, "(): FATAL: Couldn't create main window.");
 		ret = 1;

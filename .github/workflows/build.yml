@@ -22,7 +22,7 @@ jobs:
       - name: Build and verify the Ubuntu package
         run: |
           ./packaging/ubuntu
-          sudo apt-get install -y ./skippy-xd-deq_1.1.5_amd64.deb
+          sudo apt-get install -y ./skippy-xd-deq_1.1.6_amd64.deb
           export XDG_CONFIG_HOME="$(mktemp -d)"
           LANGUAGE=en skippy-xd-deq-settings --restaurar | grep 'Default profile'
           LANGUAGE=es skippy-xd-deq-settings --restaurar | grep 'Perfil original'
@@ -33,5 +33,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ubuntu-24.04-amd64
-          path: skippy-xd-deq_1.1.5_amd64.deb
+          path: skippy-xd-deq_1.1.6_amd64.deb
           if-no-files-found: error

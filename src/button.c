@@ -207,29 +207,52 @@ static void launch_keeper(Display *d,const char *binary){
 
 #include <sys/socket.h>
 #include <fcntl.h>
+#include <poll.h>
+#ifdef __linux__
+#include <sys/syscall.h>
+#include <linux/memfd.h>
+#endif
+static int layout_fd = -1;
 // A private socket commits a prepared overview on release. EOF cancels it.
 static int pending_click=-1;
 static void cancel_click(void){
     if(pending_click>=0)close(pending_click);
     pending_click=-1;
 }
-static void prepare_click(Display *d,const char *launcher){
+static int standby=-1;
+static int spawn_worker(Display *d,const char *launcher,int warm){
     int pair[2];
-    cancel_click();
-    if(socketpair(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC,0,pair))return;
+    if(socketpair(AF_UNIX,SOCK_STREAM|SOCK_CLOEXEC,0,pair))return -1;
     pid_t pid=fork();
     if(pid==0){
         close(pair[0]);
         close(ConnectionNumber(d));
         signal(SIGCHLD,SIG_DFL);
+        if(layout_fd>=0){
+            int copy=fcntl(layout_fd,F_DUPFD,10);
+            if(copy>=0){
+                char value[24];
+                snprintf(value,sizeof value,"%d",copy);
+                setenv("SKIPPY_LAYOUT_FD",value,1);
+            }
+        }
         if(dup2(pair[1],7)<0 || fcntl(7,F_SETFD,0)<0)_exit(1);
         if(pair[1]!=7)close(pair[1]);
-        execl(launcher,launcher,"--prepare",(char *)NULL);
+        execl(launcher,launcher,warm ? "--standby" : "--prepare",(char *)NULL);
         _exit(1);
     }
     close(pair[1]);
     if(pid<0)close(pair[0]);
-    else pending_click=pair[0];
+    return pid<0 ? -1 : pair[0];
+}
+static void prepare_click(Display *d,const char *launcher){
+    cancel_click();
+    if(standby>=0){
+        if(send(standby,"p",1,MSG_NOSIGNAL)==1)pending_click=standby;
+        else close(standby);
+        standby=-1;
+    }
+    if(pending_click<0)pending_click=spawn_worker(d,launcher,0);
 }
 #include "swipe.h"
 
@@ -317,8 +340,16 @@ int skippy_session(int argc, char **argv) {
     fclose(stdout);
     signal(SIGCHLD,SIG_IGN);
     Gesture gesture={0};
+#ifdef SYS_memfd_create
+    if(button)layout_fd=syscall(SYS_memfd_create,"skippy-layout",MFD_CLOEXEC);
+#endif
+    if(button)standby=spawn_worker(d,argv[3],1);
     for (;;) {
         XEvent e;
+        if(button && !gesture.held && standby<0 && !XPending(d)){
+            struct pollfd input={.fd=ConnectionNumber(d),.events=POLLIN};
+            if(poll(&input,1,80)==0)standby=spawn_worker(d,argv[3],1);
+        }
         XNextEvent(d,&e);
         if(e.type==PropertyNotify && gesture.held &&
            (e.xproperty.atom==desktops || e.xproperty.atom==activeDesk))
@@ -328,6 +359,7 @@ int skippy_session(int argc, char **argv) {
         int click=button && handle_gesture(d,root,&gesture,&e,button);
         if(button && e.type==ButtonPress && e.xbutton.button==(unsigned)button &&
            !gesture.disabled)prepare_click(d,argv[3]);
+
         if(click && pending_click>=0){
             int sent=send(pending_click,"y",1,MSG_NOSIGNAL)==1;
             cancel_click();
@@ -347,6 +379,9 @@ int skippy_session(int argc, char **argv) {
             _exit(1);
         }
     }
+    if(layout_fd>=0)close(layout_fd);
+    if(standby>=0)close(standby);
+    cancel_click();
     if(capture_display)XCloseDisplay(capture_display);
     XCloseDisplay(d);
     return 0;

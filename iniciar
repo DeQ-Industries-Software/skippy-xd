@@ -6,7 +6,9 @@ else
     cd -- "$(dirname -- "$(readlink -f -- "$0")")"
 fi
 umask 077
-if [[ "${1:-}" == --prepare ]]; then
+if [[ "${1:-}" == --standby ]]; then
+    export SKIPPY_STANDBY=1 SKIPPY_PREPARE_FD7=1
+elif [[ "${1:-}" == --prepare ]]; then
     export SKIPPY_PREPARE_FD7=1
 elif [[ "${1:-}" != --direct && -z "${SKIPPY_PREVIEW_HOME:-}" ]]; then
     ./build/skippy-xd --session-activate && exit 0
@@ -15,9 +17,14 @@ runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/skippy-deq-${DISPLAY//\//_}"
 [[ -d "$runtime" ]] || mkdir -p -- "$runtime"
 fifo="$runtime/toggle"
 [[ -p "$fifo" ]] || mkfifo "$fifo" 2>/dev/null || [[ -p "$fifo" ]]
-exec 9<>"$fifo"
+if [[ -n "${SKIPPY_STANDBY:-}" ]]; then
+    export SKIPPY_WAKE_FIFO="$fifo"
+    exec 9<>/dev/null
+else
+    exec 9<>"$fifo"
+fi
 exec 8>"$runtime/lock"
-if ! flock -n 8; then
+if [[ -z "${SKIPPY_STANDBY:-}" ]] && ! flock -n 8; then
     [[ -z "${SKIPPY_PREPARE_FD7:-}" ]] || exit 0
     printf t >&9
     exit 0

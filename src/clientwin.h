@@ -50,7 +50,8 @@ struct _clientwin_t {
 
 	Pixmap pixmap;
 	Picture origin, destination, shadow, snapshot;
-	bool minimized_ready;
+	Visual *visible_visual;
+	bool minimized_ready, icon_pending;
 	Damage damage;
 	float factor, fraction_x, fraction_y;
 	int sample_step;
@@ -77,6 +78,8 @@ struct _clientwin_t {
 	.mainwin = NULL \
 }
 
+void clientwin_finish_icon(ClientWin *cw);
+
 client_disp_mode_t
 clientwin_get_disp_mode(session_t *ps, ClientWin *cw, bool isViewable);
 
@@ -88,7 +91,7 @@ clientwin_free_res2(session_t *ps, ClientWin *cw) {
 
 int clientwin_validate_panel(dlist *, void *);
 int clientwin_filter_func(dlist *, void *);
-ClientWin *clientwin_create(MainWin *, Window);
+ClientWin *clientwin_create(MainWin *, Window, Window);
 void clientwin_destroy(ClientWin *, bool destroyed);
 void clientwin_prepmove(ClientWin *);
 void clientwin_move(ClientWin *, float, int, int, float);
